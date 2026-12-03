@@ -78,7 +78,7 @@ export const DeviceModal: React.FC<DeviceModalProps> = ({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!deviceName.trim() || !simNumber.trim() || !adminId) return;
+    if (!deviceName.trim() || !simNumber.trim()) return;
 
     const matchedAdmin = admins.find((a) => a.id === adminId);
 
@@ -132,15 +132,19 @@ export const DeviceModal: React.FC<DeviceModalProps> = ({
           {/* Admin Selection */}
           <div>
             <label className="block text-xs font-bold text-black uppercase tracking-wider mb-1">
-              Admin Name *
+              Admin Name
             </label>
             <select
               id="device-admin-select"
-              required
               value={adminId}
               onChange={(e) => setAdminId(e.target.value)}
               className="w-full px-3 py-2 text-sm bg-white border border-zinc-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500 text-black font-semibold cursor-pointer"
             >
+              {admins.length === 0 && (
+                <option value="" className="bg-white text-zinc-500">
+                  -- Unassigned (No Admins Created Yet) --
+                </option>
+              )}
               {admins.map((admin) => (
                 <option key={admin.id} value={admin.id} className="bg-white text-black">
                   {admin.name} — {admin.department}

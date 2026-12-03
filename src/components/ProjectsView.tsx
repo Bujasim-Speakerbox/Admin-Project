@@ -332,23 +332,38 @@ export const ProjectsView: React.FC<ProjectsViewProps> = ({
       {sortedProjects.length === 0 ? (
         <div className="bg-white rounded-2xl border border-zinc-200 p-12 text-center shadow-sm">
           <FolderPlus className="w-10 h-10 text-orange-400 mx-auto mb-3" />
-          <h3 className="text-sm font-bold text-black mb-1">No Projects Found</h3>
+          <h3 className="text-sm font-bold text-black mb-1">
+            {projects.length === 0 ? 'No Projects Added Yet' : 'No Projects Found'}
+          </h3>
           <p className="text-xs text-zinc-500 max-w-sm mx-auto mb-4 font-normal">
-            No projects match your current filters or search query. Try clearing filters or adding a new project.
+            {projects.length === 0
+              ? 'Start by adding your first Social Media or Branding project.'
+              : 'No projects match your current filters or search query. Try clearing filters or adding a new project.'}
           </p>
-          <button
-            id="reset-filter-btn"
-            onClick={() => {
-              setSelectedAdminId('all');
-              setSelectedCycle('all');
-              setSelectedStatus('all');
-              setSelectedPriority('all');
-              setSelectedType('all');
-            }}
-            className="px-3.5 py-1.5 text-xs font-bold text-orange-600 bg-orange-50 hover:bg-orange-100 border border-orange-200 rounded-lg transition-colors cursor-pointer"
-          >
-            Reset Filters
-          </button>
+          {projects.length === 0 ? (
+            <button
+              id="add-first-project-btn"
+              onClick={onAddProject}
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-white bg-gradient-to-r from-orange-500 to-orange-600 hover:from-orange-600 hover:to-orange-700 rounded-xl shadow-sm transition-all cursor-pointer"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Add First Project</span>
+            </button>
+          ) : (
+            <button
+              id="reset-filter-btn"
+              onClick={() => {
+                setSelectedAdminId('all');
+                setSelectedCycle('all');
+                setSelectedStatus('all');
+                setSelectedPriority('all');
+                setSelectedType('all');
+              }}
+              className="px-3.5 py-1.5 text-xs font-bold text-orange-600 bg-orange-50 hover:bg-orange-100 border border-orange-200 rounded-lg transition-colors cursor-pointer"
+            >
+              Reset Filters
+            </button>
+          )}
         </div>
       ) : (
         <div className="bg-white rounded-2xl border border-zinc-200 shadow-sm overflow-hidden">

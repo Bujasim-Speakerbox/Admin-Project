@@ -1,17 +1,9 @@
-import {
-  INITIAL_ADMINS,
-  INITIAL_CLIENT_MOVEMENTS,
-  INITIAL_DESIGNERS,
-  INITIAL_DEVICES,
-  INITIAL_PROJECTS,
-} from '../data/initialData';
-
 export const DEFAULT_ADMIN_USERNAME = 'bujasim@speakerbox';
 export const DEFAULT_ADMIN_PASSCODE = '12345';
 
 export function generateWebAppEndpointSnippet(): string {
   return `// =====================================================================
-// WEB APP SYNC API (No Google Sign-In Required)
+// WEB APP SYNC API + CLEAR SHEET HELPER (No Google Sign-In Required)
 // Paste this at the bottom of your existing Code.gs, Save, then:
 // Deploy -> New deployment -> Web app -> Execute as: Me -> Access: Anyone
 // =====================================================================
@@ -70,6 +62,23 @@ function writeSingleTab_(ss, tabName, rows) {
   sheet.setFrozenRows(1);
 }
 
+function clearAllSheetData() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var emptyTables = [
+    { name: 'Admins', headers: ['id', 'name', 'email', 'department', 'color', 'avatarUrl'] },
+    { name: 'Projects', headers: ['id', 'name', 'adminId', 'designerId', 'status', 'priority', 'projectType', 'billingCycle', 'category', 'description', 'startDate', 'endDate', 'dueDate', 'createdAt'] },
+    { name: 'Designers', headers: ['id', 'name', 'email', 'role', 'status', 'phone', 'allocatedAdminIds', 'avatarUrl'] },
+    { name: 'ClientMovements', headers: ['id', 'clientType', 'projectName', 'projectId', 'adminId', 'month', 'date', 'brandType', 'projectType', 'exitReason', 'notes', 'createdAt'] },
+    { name: 'DeviceAllocations', headers: ['id', 'adminId', 'adminName', 'deviceName', 'simNumber', 'deviceType', 'carrier', 'imeiOrSerial', 'status', 'allocatedDate', 'notes', 'createdAt'] }
+  ];
+
+  emptyTables.forEach(function(table) {
+    writeSingleTab_(ss, table.name, [table.headers]);
+  });
+
+  SpreadsheetApp.flush();
+}
+
 function doGet(e) {
   try {
     var ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -94,6 +103,8 @@ function doPost(e) {
           writeSingleTab_(ss, item.tabName, item.rows);
         }
       });
+    } else if (body.action === 'clearAllData') {
+      clearAllSheetData();
     } else if (body.action === 'updatePasscode' && body.passcode) {
       var username = body.username || '${DEFAULT_ADMIN_USERNAME}';
       writeSingleTab_(ss, 'Settings', [
@@ -122,80 +133,13 @@ function doPost(e) {
 }
 
 export function generateGoogleAppsScript(): string {
-  const adminRows = INITIAL_ADMINS.map((a) => [
-    a.id,
-    a.name,
-    a.email,
-    a.department,
-    a.color,
-    a.avatarUrl || '',
-  ]);
-
-  const projectRows = INITIAL_PROJECTS.map((p) => [
-    p.id,
-    p.name,
-    p.adminId,
-    p.designerId || '',
-    p.status,
-    p.priority,
-    p.projectType || 'social_media',
-    p.billingCycle || '1 to 30 or 31',
-    p.category || '',
-    p.description || '',
-    p.startDate || '',
-    p.endDate || '',
-    p.dueDate || '',
-    p.createdAt || '',
-  ]);
-
-  const designerRows = INITIAL_DESIGNERS.map((d) => [
-    d.id,
-    d.name,
-    d.email,
-    d.role,
-    d.status,
-    d.phone || '',
-    (d.allocatedAdminIds || []).join(', '),
-    d.avatarUrl || '',
-  ]);
-
-  const movementRows = INITIAL_CLIENT_MOVEMENTS.map((m) => [
-    m.id,
-    m.clientType,
-    m.projectName,
-    m.projectId || '',
-    m.adminId || '',
-    m.month,
-    m.date,
-    m.brandType || '',
-    m.projectType || '',
-    m.exitReason || '',
-    m.notes || '',
-    m.createdAt,
-  ]);
-
-  const deviceRows = INITIAL_DEVICES.map((dev) => [
-    dev.id,
-    dev.adminId,
-    dev.adminName || '',
-    dev.deviceName,
-    dev.simNumber,
-    dev.deviceType || 'smartphone',
-    dev.carrier || '',
-    dev.imeiOrSerial || '',
-    dev.status,
-    dev.allocatedDate,
-    dev.notes || '',
-    dev.createdAt,
-  ]);
-
   return `/**
  * Admin Project Manager - Google Sheets Database + Web App API
- * Creates all 6 tables and populates all preset dummy records:
- * Admins (${adminRows.length}), Projects (${projectRows.length}), Designers (${designerRows.length}),
- * ClientMovements (${movementRows.length}), DeviceAllocations (${deviceRows.length}), and Settings.
+ * Creates clean empty tables ready for your own data:
+ * Admins, Projects, Designers, ClientMovements, DeviceAllocations, and Settings.
  *
- * Step 1: Run setupAdminProjectManagerSheet() once to create & fill all 6 tables.
+ * Step 1: Run setupAdminProjectManagerSheet() once to create clean header-only tables
+ *         (or run clearAllSheetData() anytime to clear existing sample rows while keeping Settings).
  * Step 2: Click Deploy -> New deployment -> Web app -> Execute as: Me -> Access: Anyone.
  * Step 3: Copy the Web App URL into the website (no Google Login needed!).
  */
@@ -203,7 +147,8 @@ export function generateGoogleAppsScript(): string {
 function onOpen() {
   SpreadsheetApp.getUi()
     .createMenu('Admin Portal Setup')
-    .addItem('Create & Seed All Tables', 'setupAdminProjectManagerSheet')
+    .addItem('Initialize Empty Tables', 'setupAdminProjectManagerSheet')
+    .addItem('Clear All Data (Keep Settings)', 'clearAllSheetData')
     .addToUi();
 }
 
@@ -214,27 +159,27 @@ function setupAdminProjectManagerSheet() {
     {
       name: 'Admins',
       headers: ['id', 'name', 'email', 'department', 'color', 'avatarUrl'],
-      rows: ${JSON.stringify(adminRows, null, 2)}
+      rows: []
     },
     {
       name: 'Projects',
       headers: ['id', 'name', 'adminId', 'designerId', 'status', 'priority', 'projectType', 'billingCycle', 'category', 'description', 'startDate', 'endDate', 'dueDate', 'createdAt'],
-      rows: ${JSON.stringify(projectRows, null, 2)}
+      rows: []
     },
     {
       name: 'Designers',
       headers: ['id', 'name', 'email', 'role', 'status', 'phone', 'allocatedAdminIds', 'avatarUrl'],
-      rows: ${JSON.stringify(designerRows, null, 2)}
+      rows: []
     },
     {
       name: 'ClientMovements',
       headers: ['id', 'clientType', 'projectName', 'projectId', 'adminId', 'month', 'date', 'brandType', 'projectType', 'exitReason', 'notes', 'createdAt'],
-      rows: ${JSON.stringify(movementRows, null, 2)}
+      rows: []
     },
     {
       name: 'DeviceAllocations',
       headers: ['id', 'adminId', 'adminName', 'deviceName', 'simNumber', 'deviceType', 'carrier', 'imeiOrSerial', 'status', 'allocatedDate', 'notes', 'createdAt'],
-      rows: ${JSON.stringify(deviceRows, null, 2)}
+      rows: []
     },
     {
       name: 'Settings',

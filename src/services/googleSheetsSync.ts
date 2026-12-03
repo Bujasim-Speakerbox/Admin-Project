@@ -265,7 +265,7 @@ function parseProjects(values?: string[][]): Project[] {
     .map((r, i) => ({
       id: r.id || `proj-${i + 1}`,
       name: r.name || 'Untitled Project',
-      adminId: r.adminId || 'admin-1',
+      adminId: r.adminId || '',
       designerId: r.designerId || undefined,
       status: validStatuses.includes(r.status as ProjectStatus)
         ? (r.status as ProjectStatus)
@@ -353,7 +353,7 @@ function parseDevices(values?: string[][]): DeviceAllocation[] {
     .filter((r) => r.id || r.deviceName)
     .map((r, i) => ({
       id: r.id || `dev-${i + 1}`,
-      adminId: r.adminId || 'admin-1',
+      adminId: r.adminId || '',
       adminName: r.adminName || undefined,
       deviceName: r.deviceName || '',
       simNumber: r.simNumber || '',
@@ -458,24 +458,25 @@ export async function loadWorkspaceFromWebApp(webAppUrl: string): Promise<{
   }
 
   const tables = json.tables || {};
+  const missingTabs = json.missingTabs || [];
   const data: Partial<WorkspaceSheetData> = {};
 
-  if (tables[SHEET_TABS.ADMINS]?.length) {
+  if (!missingTabs.includes(SHEET_TABS.ADMINS) && Array.isArray(tables[SHEET_TABS.ADMINS])) {
     data.admins = parseAdmins(tables[SHEET_TABS.ADMINS]);
   }
-  if (tables[SHEET_TABS.PROJECTS]?.length) {
+  if (!missingTabs.includes(SHEET_TABS.PROJECTS) && Array.isArray(tables[SHEET_TABS.PROJECTS])) {
     data.projects = parseProjects(tables[SHEET_TABS.PROJECTS]);
   }
-  if (tables[SHEET_TABS.DESIGNERS]?.length) {
+  if (!missingTabs.includes(SHEET_TABS.DESIGNERS) && Array.isArray(tables[SHEET_TABS.DESIGNERS])) {
     data.designers = parseDesigners(tables[SHEET_TABS.DESIGNERS]);
   }
-  if (tables[SHEET_TABS.MOVEMENTS]?.length) {
+  if (!missingTabs.includes(SHEET_TABS.MOVEMENTS) && Array.isArray(tables[SHEET_TABS.MOVEMENTS])) {
     data.movements = parseMovements(tables[SHEET_TABS.MOVEMENTS]);
   }
-  if (tables[SHEET_TABS.DEVICES]?.length) {
+  if (!missingTabs.includes(SHEET_TABS.DEVICES) && Array.isArray(tables[SHEET_TABS.DEVICES])) {
     data.devices = parseDevices(tables[SHEET_TABS.DEVICES]);
   }
-  if (tables[SHEET_TABS.SETTINGS]?.length) {
+  if (!missingTabs.includes(SHEET_TABS.SETTINGS) && tables[SHEET_TABS.SETTINGS]?.length) {
     const settings = parseSettings(tables[SHEET_TABS.SETTINGS]);
     if (settings.passcode) data.passcode = settings.passcode;
     if (settings.username) data.username = settings.username;
@@ -596,5 +597,21 @@ export async function syncAllDataToSheet(
         rows: serializeSettings(data.passcode, data.username),
       },
     ],
+  });
+}
+
+export async function clearAllDataInSheet(
+  webAppUrl: string,
+  passcode: string = DEFAULT_ADMIN_PASSCODE,
+  username: string = DEFAULT_ADMIN_USERNAME
+): Promise<void> {
+  await syncAllDataToSheet(webAppUrl, {
+    admins: [],
+    projects: [],
+    designers: [],
+    movements: [],
+    devices: [],
+    passcode,
+    username,
   });
 }

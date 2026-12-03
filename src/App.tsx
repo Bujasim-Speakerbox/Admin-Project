@@ -11,6 +11,7 @@ import {
   writeDevicesToSheet,
   writePasscodeToSheet,
   syncAllDataToSheet,
+  clearAllDataInSheet,
 } from './services/googleSheetsSync';
 import {
   DEFAULT_ADMIN_PASSCODE,
@@ -52,9 +53,22 @@ const STORAGE_KEYS = {
   USERNAME: 'admin_portal_username_v1',
   WEBAPP_URL: 'admin_portal_webapp_url_v1',
   SHEET_TITLE: 'admin_portal_sheet_title_v1',
+  CLEAN_SLATE: 'admin_portal_clean_slate_v2',
 };
 
+function ensureCleanSlateMigration() {
+  if (localStorage.getItem(STORAGE_KEYS.CLEAN_SLATE) !== 'true') {
+    localStorage.removeItem(STORAGE_KEYS.ADMINS);
+    localStorage.removeItem(STORAGE_KEYS.PROJECTS);
+    localStorage.removeItem(STORAGE_KEYS.DESIGNERS);
+    localStorage.removeItem(STORAGE_KEYS.MOVEMENTS);
+    localStorage.removeItem(STORAGE_KEYS.DEVICES);
+    localStorage.setItem(STORAGE_KEYS.CLEAN_SLATE, 'true');
+  }
+}
+
 export default function App() {
+  ensureCleanSlateMigration();
   // Navigation & Search State
   const [activeTab, setActiveTab] = useState<ActiveTab>('admins');
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -253,11 +267,11 @@ export default function App() {
           setSheetStatus('connected');
         }
 
-        if (data.admins && data.admins.length > 0) setAdmins(data.admins);
-        if (data.projects && data.projects.length > 0) setProjects(data.projects);
-        if (data.designers && data.designers.length > 0) setDesigners(data.designers);
-        if (data.movements && data.movements.length > 0) setMovements(data.movements);
-        if (data.devices && data.devices.length > 0) setDevices(data.devices);
+        if (data.admins !== undefined) setAdmins(data.admins);
+        if (data.projects !== undefined) setProjects(data.projects);
+        if (data.designers !== undefined) setDesigners(data.designers);
+        if (data.movements !== undefined) setMovements(data.movements);
+        if (data.devices !== undefined) setDevices(data.devices);
         if (data.passcode) {
           setAdminPassword(data.passcode);
           localStorage.setItem(STORAGE_KEYS.PASSWORD, data.passcode);
@@ -766,39 +780,37 @@ export default function App() {
     });
   };
 
-  // Reset to initial default seed data
-  const handleResetToInitialData = () => {
+  // Clear all data in every section (and connected Google Sheet while keeping Settings)
+  const handleClearAllData = () => {
     requireAdminAuth(() => {
       setDeleteModalConfig({
         isOpen: true,
-        title: 'Reset to Initial Seed Data?',
-        description: 'This will reset all admins, projects, designer allotments, client movements, and device allocations back to original defaults.',
+        title: 'Clear All App & Sheet Data?',
+        description:
+          'This will clear all admins, projects, designer allotments, client movements, and device allocations so every section starts empty for fresh data entry.',
         sheetImpactNote: isSheetWriteReady
-          ? `This will also overwrite all 6 tabs in Google Sheet "${spreadsheetTitle}" with the original preset seed data.`
+          ? `This will also clear all data rows in Google Sheet "${spreadsheetTitle}" (Admins, Projects, Designers, ClientMovements, DeviceAllocations) while keeping your Settings passcode.`
           : undefined,
         onConfirm: () => {
-          setAdmins(INITIAL_ADMINS);
-          setProjects(INITIAL_PROJECTS);
-          setDesigners(INITIAL_DESIGNERS);
-          setMovements(INITIAL_CLIENT_MOVEMENTS);
-          setDevices(INITIAL_DEVICES);
+          setAdmins([]);
+          setProjects([]);
+          setDesigners([]);
+          setMovements([]);
+          setDevices([]);
           localStorage.removeItem(STORAGE_KEYS.ADMINS);
           localStorage.removeItem(STORAGE_KEYS.PROJECTS);
           localStorage.removeItem(STORAGE_KEYS.DESIGNERS);
           localStorage.removeItem(STORAGE_KEYS.MOVEMENTS);
           localStorage.removeItem(STORAGE_KEYS.DEVICES);
+          localStorage.setItem(STORAGE_KEYS.CLEAN_SLATE, 'true');
           if (isSheetWriteReady) {
             runSheetWrite(
-              syncAllDataToSheet(webAppUrl, {
-                admins: INITIAL_ADMINS,
-                projects: INITIAL_PROJECTS,
-                designers: INITIAL_DESIGNERS,
-                movements: INITIAL_CLIENT_MOVEMENTS,
-                devices: INITIAL_DEVICES,
-                passcode: adminPassword || DEFAULT_ADMIN_PASSCODE,
-                username: adminUsername || DEFAULT_ADMIN_USERNAME,
-              }),
-              'resetting sheet seed data'
+              clearAllDataInSheet(
+                webAppUrl,
+                adminPassword || DEFAULT_ADMIN_PASSCODE,
+                adminUsername || DEFAULT_ADMIN_USERNAME
+              ),
+              'clearing Google Sheet data'
             );
           }
         },
@@ -832,7 +844,7 @@ export default function App() {
         onOpenAddProject={() => handleOpenAddProject()}
         onOpenAddClient={() => handleOpenAddClient()}
         onOpenAddDevice={() => handleOpenAddDevice()}
-        onResetData={handleResetToInitialData}
+        onClearAllData={handleClearAllData}
         onOpenChangePassword={() => setIsChangePasswordModalOpen(true)}
         sheetStatus={sheetStatus}
         spreadsheetTitle={spreadsheetTitle}
@@ -898,7 +910,7 @@ export default function App() {
                   Google Sheet &quot;{spreadsheetTitle || 'Connected Sheet'}&quot; Is Missing Tables
                 </p>
                 <p className="text-[11px] font-medium text-zinc-700">
-                  Missing tabs: <span className="font-mono font-bold">{missingTabs.join(', ')}</span>. Click to create &amp; seed all preset data.
+                  Missing tabs: <span className="font-mono font-bold">{missingTabs.join(', ')}</span>. Click to initialize empty sheet tables.
                 </p>
               </div>
             </div>
@@ -967,19 +979,37 @@ export default function App() {
             </div>
 
             {filteredAdmins.length === 0 ? (
-              <div className="bg-zinc-50 rounded-2xl border border-zinc-200 p-12 text-center">
-                <FolderKanban className="w-10 h-10 text-zinc-400 mx-auto mb-3" />
-                <h3 className="text-base font-bold text-zinc-900 mb-1">No Admins Found</h3>
-                <p className="text-xs text-zinc-600 max-w-sm mx-auto mb-4">
-                  No admins match your search term "{searchQuery}".
-                </p>
-                <button
-                  onClick={() => setSearchQuery('')}
-                  className="px-3.5 py-1.5 text-xs font-bold text-orange-700 bg-orange-50 hover:bg-orange-100 border border-orange-200 rounded-xl transition-colors cursor-pointer"
-                >
-                  Clear Search
-                </button>
-              </div>
+              admins.length === 0 ? (
+                <div className="bg-zinc-50 rounded-2xl border border-dashed border-zinc-300 p-12 text-center">
+                  <FolderKanban className="w-10 h-10 text-orange-400 mx-auto mb-3" />
+                  <h3 className="text-base font-bold text-zinc-900 mb-1">No Admins Added Yet</h3>
+                  <p className="text-xs text-zinc-600 max-w-sm mx-auto mb-4">
+                    Create your first Admin column to start adding Social Media and Branding projects.
+                  </p>
+                  <button
+                    id="add-first-admin-btn"
+                    onClick={handleOpenAddAdmin}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-white bg-gradient-to-r from-orange-500 to-orange-600 hover:from-orange-600 hover:to-orange-700 rounded-xl shadow-sm transition-all cursor-pointer"
+                  >
+                    <UserPlus className="w-4 h-4" />
+                    <span>Add First Admin</span>
+                  </button>
+                </div>
+              ) : (
+                <div className="bg-zinc-50 rounded-2xl border border-zinc-200 p-12 text-center">
+                  <FolderKanban className="w-10 h-10 text-zinc-400 mx-auto mb-3" />
+                  <h3 className="text-base font-bold text-zinc-900 mb-1">No Admins Found</h3>
+                  <p className="text-xs text-zinc-600 max-w-sm mx-auto mb-4">
+                    No admins match your search term &quot;{searchQuery}&quot;.
+                  </p>
+                  <button
+                    onClick={() => setSearchQuery('')}
+                    className="px-3.5 py-1.5 text-xs font-bold text-orange-700 bg-orange-50 hover:bg-orange-100 border border-orange-200 rounded-xl transition-colors cursor-pointer"
+                  >
+                    Clear Search
+                  </button>
+                </div>
+              )
             ) : (
               <div className="space-y-10">
                 {/* SECTION 1: Social Media Projects Board */}
@@ -1250,6 +1280,7 @@ export default function App() {
           }
         }}
         onPushCurrentDataToSheet={handlePushCurrentDataToSheet}
+        onClearAllData={handleClearAllData}
       />
     </div>
   );

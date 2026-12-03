@@ -3,7 +3,7 @@ import {
   FolderKanban, 
   Users, 
   Plus, 
-  RotateCcw, 
+  Trash2, 
   Search,
   UserPlus,
   FolderPlus,
@@ -36,7 +36,7 @@ interface NavbarProps {
   onOpenAddProject: () => void;
   onOpenAddClient?: () => void;
   onOpenAddDevice?: () => void;
-  onResetData: () => void;
+  onClearAllData: () => void;
   onOpenChangePassword?: () => void;
   sheetStatus: SheetConnectionStatus;
   spreadsheetTitle: string;
@@ -56,7 +56,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   onOpenAddProject,
   onOpenAddClient,
   onOpenAddDevice,
-  onResetData,
+  onClearAllData,
   onOpenChangePassword,
   sheetStatus,
   spreadsheetTitle,
@@ -249,13 +249,13 @@ export const Navbar: React.FC<NavbarProps> = ({
                   </button>
                 )}
                 <button
-                  id="reset-initial-data-btn"
-                  onClick={onResetData}
-                  title="Reset to default prompt projects & admins"
-                  className="inline-flex items-center gap-1.5 px-3 py-2 text-sm font-semibold text-zinc-700 hover:text-black bg-zinc-100 hover:bg-zinc-200 rounded-xl transition-colors cursor-pointer border border-zinc-200"
+                  id="clear-all-data-btn"
+                  onClick={onClearAllData}
+                  title="Clear all records in every section and connected Google Sheet"
+                  className="inline-flex items-center gap-1.5 px-3 py-2 text-sm font-semibold text-zinc-700 hover:text-pink-700 bg-zinc-100 hover:bg-pink-50 rounded-xl transition-colors cursor-pointer border border-zinc-200 hover:border-pink-200"
                 >
-                  <RotateCcw className="w-3.5 h-3.5 text-zinc-500" />
-                  <span className="hidden sm:inline">Reset Seed</span>
+                  <Trash2 className="w-3.5 h-3.5 text-zinc-500" />
+                  <span className="hidden sm:inline">Clear All</span>
                 </button>
                 <button
                   id="admin-logout-btn"

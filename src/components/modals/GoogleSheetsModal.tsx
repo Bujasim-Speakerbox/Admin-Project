@@ -13,6 +13,7 @@ import {
   Unlink,
   Loader2,
   Link2,
+  Trash2,
 } from 'lucide-react';
 import { isValidAppsScriptUrl } from '../../services/googleSheetsSync';
 import {
@@ -39,6 +40,7 @@ interface GoogleSheetsModalProps {
   onDisconnectSheet: () => void;
   onRefreshFromSheet: () => Promise<void>;
   onPushCurrentDataToSheet: () => Promise<void>;
+  onClearAllData: () => void;
 }
 
 export const GoogleSheetsModal: React.FC<GoogleSheetsModalProps> = ({
@@ -54,6 +56,7 @@ export const GoogleSheetsModal: React.FC<GoogleSheetsModalProps> = ({
   onDisconnectSheet,
   onRefreshFromSheet,
   onPushCurrentDataToSheet,
+  onClearAllData,
 }) => {
   const [activeModalTab, setActiveModalTab] = useState<'connect' | 'webapp_code' | 'full_code'>('connect');
   const [urlInput, setUrlInput] = useState(webAppUrl || '');
@@ -191,7 +194,7 @@ export const GoogleSheetsModal: React.FC<GoogleSheetsModalProps> = ({
             }`}
           >
             <FileSpreadsheet className="w-3.5 h-3.5" />
-            <span>Full Setup + Seed Script</span>
+            <span>Full Empty Setup Script</span>
           </button>
         </div>
 
@@ -290,7 +293,7 @@ export const GoogleSheetsModal: React.FC<GoogleSheetsModalProps> = ({
                         disabled={isPushing}
                         className="px-3.5 py-2 text-xs font-bold text-white bg-orange-600 hover:bg-orange-700 rounded-xl transition-colors cursor-pointer shrink-0 disabled:opacity-60"
                       >
-                        {isPushing ? 'Creating...' : 'Create Missing Tabs & Seed Data'}
+                        {isPushing ? 'Creating...' : 'Create Missing Sheet Tabs'}
                       </button>
                     </div>
                   )}
@@ -300,19 +303,33 @@ export const GoogleSheetsModal: React.FC<GoogleSheetsModalProps> = ({
                       <p className="text-[11px] text-zinc-700">
                         Edits save automatically to your Sheet (including your Admin Passcode in Settings).
                       </p>
-                      <button
-                        type="button"
-                        onClick={handlePushClick}
-                        disabled={isPushing}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-orange-700 bg-white hover:bg-orange-50 border border-orange-300 rounded-xl transition-colors cursor-pointer shrink-0 disabled:opacity-60"
-                      >
-                        {isPushing ? (
-                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                        ) : (
-                          <UploadCloud className="w-3.5 h-3.5" />
-                        )}
-                        <span>{isPushing ? 'Syncing...' : 'Push Screen Data to Sheet'}</span>
-                      </button>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <button
+                          id="clear-sheet-from-modal-btn"
+                          type="button"
+                          onClick={() => {
+                            onClose();
+                            onClearAllData();
+                          }}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-pink-700 bg-white hover:bg-pink-50 border border-pink-300 rounded-xl transition-colors cursor-pointer shrink-0"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                          <span>Clear Sheet &amp; App Data</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handlePushClick}
+                          disabled={isPushing}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-orange-700 bg-white hover:bg-orange-50 border border-orange-300 rounded-xl transition-colors cursor-pointer shrink-0 disabled:opacity-60"
+                        >
+                          {isPushing ? (
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          ) : (
+                            <UploadCloud className="w-3.5 h-3.5" />
+                          )}
+                          <span>{isPushing ? 'Syncing...' : 'Sync App Data to Sheet'}</span>
+                        </button>
+                      </div>
                     </div>
                   )}
                 </div>
@@ -427,7 +444,7 @@ export const GoogleSheetsModal: React.FC<GoogleSheetsModalProps> = ({
             <div className="space-y-4">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold text-zinc-700">
-                  Complete Code.gs (Table Seed + Web App doGet/doPost)
+                  Complete Code.gs (Empty Tables + Clear Helper + Web App Sync)
                 </span>
                 <button
                   type="button"

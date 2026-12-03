@@ -145,30 +145,36 @@ export function DesignerModal({
               <span className="text-[10px] text-zinc-500 font-normal">Select admin column(s)</span>
             </label>
             <div className="grid grid-cols-2 gap-2 max-h-36 overflow-y-auto p-2 bg-zinc-50 border border-zinc-200 rounded-xl">
-              {admins.map((admin) => {
-                const isSelected = selectedAdminIds.includes(admin.id);
-                return (
-                  <button
-                    key={admin.id}
-                    type="button"
-                    onClick={() => toggleAdmin(admin.id)}
-                    className={`flex items-center gap-2 p-2 rounded-lg border text-left text-xs transition-all cursor-pointer ${
-                      isSelected
-                        ? 'bg-orange-50 border-orange-500 text-orange-950 font-bold'
-                        : 'bg-white border-zinc-200 text-zinc-700 hover:border-orange-300'
-                    }`}
-                  >
-                    <div
-                      className="w-2.5 h-2.5 rounded-full shrink-0"
-                      style={{ backgroundColor: admin.color }}
-                    />
-                    <span className="truncate">{admin.name}</span>
-                    {isSelected && (
-                      <Shield className="w-3.5 h-3.5 text-orange-600 ml-auto shrink-0" />
-                    )}
-                  </button>
-                );
-              })}
+              {admins.length === 0 ? (
+                <p className="col-span-2 text-xs text-zinc-500 text-center py-2">
+                  No admins added yet — you can assign this designer to admins later.
+                </p>
+              ) : (
+                admins.map((admin) => {
+                  const isSelected = selectedAdminIds.includes(admin.id);
+                  return (
+                    <button
+                      key={admin.id}
+                      type="button"
+                      onClick={() => toggleAdmin(admin.id)}
+                      className={`flex items-center gap-2 p-2 rounded-lg border text-left text-xs transition-all cursor-pointer ${
+                        isSelected
+                          ? 'bg-orange-50 border-orange-500 text-orange-950 font-bold'
+                          : 'bg-white border-zinc-200 text-zinc-700 hover:border-orange-300'
+                      }`}
+                    >
+                      <div
+                        className="w-2.5 h-2.5 rounded-full shrink-0"
+                        style={{ backgroundColor: admin.color }}
+                      />
+                      <span className="truncate">{admin.name}</span>
+                      {isSelected && (
+                        <Shield className="w-3.5 h-3.5 text-orange-600 ml-auto shrink-0" />
+                      )}
+                    </button>
+                  );
+                })
+              )}
             </div>
           </div>
 
