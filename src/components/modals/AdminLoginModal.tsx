@@ -30,13 +30,8 @@ export function AdminLoginModal({
       onLoginSuccess();
       onClose();
     } else {
-      setError(`Incorrect admin passcode.`);
+      setError('Incorrect admin passcode.');
     }
-  };
-
-  const handleFillDemoPass = () => {
-    setPassword(currentPassword);
-    setError('');
   };
 
   return (
@@ -49,12 +44,13 @@ export function AdminLoginModal({
               <Lock className="w-4 h-4" />
             </div>
             <div>
-              <h3 className="text-base font-bold text-black">Admin Authentication</h3>
-              <p className="text-[11px] text-zinc-500">Unlock protected sections & actions</p>
+              <h3 className="text-base font-bold text-black">Admin Passcode Login</h3>
+              <p className="text-[11px] text-zinc-500">Enter your preset passcode to unlock editing</p>
             </div>
           </div>
           <button
             id="close-login-modal-btn"
+            type="button"
             onClick={onClose}
             className="text-zinc-500 hover:text-black p-1 rounded-lg hover:bg-zinc-200 transition-colors cursor-pointer"
           >
@@ -68,7 +64,7 @@ export function AdminLoginModal({
             <label className="block text-xs font-bold text-black uppercase tracking-wider mb-1.5 flex items-center justify-between">
               <span>Admin Passcode</span>
               {currentPassword === '12345' && (
-                <span className="text-[10px] text-orange-600 font-bold">Default: 12345</span>
+                <span className="text-[10px] text-orange-600 font-bold">Preset: 12345</span>
               )}
             </label>
             <div className="relative">
@@ -102,17 +98,6 @@ export function AdminLoginModal({
             </div>
           )}
 
-          <div className="bg-zinc-50 border border-zinc-200 rounded-xl p-3 text-xs text-zinc-600 flex items-center justify-between">
-            <span className="font-medium text-zinc-600">Quick fill passcode:</span>
-            <button
-              type="button"
-              onClick={handleFillDemoPass}
-              className="px-2.5 py-1 rounded bg-orange-100 hover:bg-orange-200 border border-orange-200 text-orange-800 font-bold text-[11px] transition-colors cursor-pointer"
-            >
-              {currentPassword === '12345' ? 'Use 12345' : 'Fill Current'}
-            </button>
-          </div>
-
           {onOpenChangePassword && (
             <div className="text-center pt-1">
               <button
@@ -124,7 +109,7 @@ export function AdminLoginModal({
                 className="text-xs text-orange-600 hover:text-orange-700 font-bold hover:underline cursor-pointer inline-flex items-center gap-1"
               >
                 <KeyRound className="w-3.5 h-3.5" />
-                <span>Change Admin Passcode</span>
+                <span>Change Passcode (Username + Old Passcode)</span>
               </button>
             </div>
           )}

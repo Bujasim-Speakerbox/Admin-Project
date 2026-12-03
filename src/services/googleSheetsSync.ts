@@ -1,0 +1,600 @@
+import {
+  Admin,
+  BillingCycle,
+  ClientMovement,
+  ClientMovementType,
+  Designer,
+  DeviceAllocation,
+  DeviceType,
+  Project,
+  ProjectPriority,
+  ProjectStatus,
+  ProjectType,
+} from '../types';
+import {
+  DEFAULT_ADMIN_PASSCODE,
+  DEFAULT_ADMIN_USERNAME,
+} from '../utils/appsScriptTemplate';
+
+export const SHEET_TABS = {
+  ADMINS: 'Admins',
+  PROJECTS: 'Projects',
+  DESIGNERS: 'Designers',
+  MOVEMENTS: 'ClientMovements',
+  DEVICES: 'DeviceAllocations',
+  SETTINGS: 'Settings',
+} as const;
+
+export const REQUIRED_TAB_NAMES = [
+  SHEET_TABS.ADMINS,
+  SHEET_TABS.PROJECTS,
+  SHEET_TABS.DESIGNERS,
+  SHEET_TABS.MOVEMENTS,
+  SHEET_TABS.DEVICES,
+  SHEET_TABS.SETTINGS,
+] as const;
+
+export const TAB_HEADERS: Record<string, string[]> = {
+  [SHEET_TABS.ADMINS]: ['id', 'name', 'email', 'department', 'color', 'avatarUrl'],
+  [SHEET_TABS.PROJECTS]: [
+    'id',
+    'name',
+    'adminId',
+    'designerId',
+    'status',
+    'priority',
+    'projectType',
+    'billingCycle',
+    'category',
+    'description',
+    'startDate',
+    'endDate',
+    'dueDate',
+    'createdAt',
+  ],
+  [SHEET_TABS.DESIGNERS]: [
+    'id',
+    'name',
+    'email',
+    'role',
+    'status',
+    'phone',
+    'allocatedAdminIds',
+    'avatarUrl',
+  ],
+  [SHEET_TABS.MOVEMENTS]: [
+    'id',
+    'clientType',
+    'projectName',
+    'projectId',
+    'adminId',
+    'month',
+    'date',
+    'brandType',
+    'projectType',
+    'exitReason',
+    'notes',
+    'createdAt',
+  ],
+  [SHEET_TABS.DEVICES]: [
+    'id',
+    'adminId',
+    'adminName',
+    'deviceName',
+    'simNumber',
+    'deviceType',
+    'carrier',
+    'imeiOrSerial',
+    'status',
+    'allocatedDate',
+    'notes',
+    'createdAt',
+  ],
+  [SHEET_TABS.SETTINGS]: ['key', 'value'],
+};
+
+export interface WorkspaceSheetData {
+  admins: Admin[];
+  projects: Project[];
+  designers: Designer[];
+  movements: ClientMovement[];
+  devices: DeviceAllocation[];
+  passcode: string;
+  username: string;
+}
+
+export interface WebAppMetadata {
+  spreadsheetTitle: string;
+  spreadsheetUrl: string;
+  sheetTitles: string[];
+  missingTabs: string[];
+}
+
+export function isValidAppsScriptUrl(url: string): boolean {
+  const trimmed = url.trim();
+  return /^https:\/\/script\.google\.com\/macros\/s\/[a-zA-Z0-9_-]+\/exec/.test(trimmed);
+}
+
+// --- Serializers ---
+function serializeAdmins(admins: Admin[]): string[][] {
+  return [
+    TAB_HEADERS[SHEET_TABS.ADMINS],
+    ...admins.map((a) => [
+      a.id || '',
+      a.name || '',
+      a.email || '',
+      a.department || '',
+      a.color || '#f97316',
+      a.avatarUrl || '',
+    ]),
+  ];
+}
+
+function serializeProjects(projects: Project[]): string[][] {
+  return [
+    TAB_HEADERS[SHEET_TABS.PROJECTS],
+    ...projects.map((p) => [
+      p.id || '',
+      p.name || '',
+      p.adminId || '',
+      p.designerId || '',
+      p.status || 'Active',
+      p.priority || 'Medium',
+      p.projectType || 'social_media',
+      p.billingCycle || '1 to 30 or 31',
+      p.category || '',
+      p.description || '',
+      p.startDate || '',
+      p.endDate || '',
+      p.dueDate || '',
+      p.createdAt || new Date().toISOString().split('T')[0],
+    ]),
+  ];
+}
+
+function serializeDesigners(designers: Designer[]): string[][] {
+  return [
+    TAB_HEADERS[SHEET_TABS.DESIGNERS],
+    ...designers.map((d) => [
+      d.id || '',
+      d.name || '',
+      d.email || '',
+      d.role || '',
+      d.status || 'Available',
+      d.phone || '',
+      Array.isArray(d.allocatedAdminIds) ? d.allocatedAdminIds.join(', ') : '',
+      d.avatarUrl || '',
+    ]),
+  ];
+}
+
+function serializeMovements(movements: ClientMovement[]): string[][] {
+  return [
+    TAB_HEADERS[SHEET_TABS.MOVEMENTS],
+    ...movements.map((m) => [
+      m.id || '',
+      m.clientType || 'onboarded',
+      m.projectName || '',
+      m.projectId || '',
+      m.adminId || '',
+      m.month || '',
+      m.date || '',
+      m.brandType || '',
+      m.projectType || '',
+      m.exitReason || '',
+      m.notes || '',
+      m.createdAt || new Date().toISOString(),
+    ]),
+  ];
+}
+
+function serializeDevices(devices: DeviceAllocation[]): string[][] {
+  return [
+    TAB_HEADERS[SHEET_TABS.DEVICES],
+    ...devices.map((dev) => [
+      dev.id || '',
+      dev.adminId || '',
+      dev.adminName || '',
+      dev.deviceName || '',
+      dev.simNumber || '',
+      dev.deviceType || 'smartphone',
+      dev.carrier || '',
+      dev.imeiOrSerial || '',
+      dev.status || 'Active',
+      dev.allocatedDate || '',
+      dev.notes || '',
+      dev.createdAt || new Date().toISOString(),
+    ]),
+  ];
+}
+
+function serializeSettings(passcode: string, username: string): string[][] {
+  return [
+    TAB_HEADERS[SHEET_TABS.SETTINGS],
+    ['adminPasscode', passcode || DEFAULT_ADMIN_PASSCODE],
+    ['adminUsername', username || DEFAULT_ADMIN_USERNAME],
+  ];
+}
+
+// --- Deserializers ---
+function rowsToObjects(values?: string[][]): Array<Record<string, string>> {
+  if (!values || values.length < 2) return [];
+  const headers = values[0].map((h) => String(h || '').trim());
+  return values
+    .slice(1)
+    .filter((row) => row.some((cell) => String(cell ?? '').trim() !== ''))
+    .map((row) => {
+      const obj: Record<string, string> = {};
+      headers.forEach((h, idx) => {
+        if (h) {
+          obj[h] = row[idx] !== undefined && row[idx] !== null ? String(row[idx]).trim() : '';
+        }
+      });
+      return obj;
+    });
+}
+
+function parseAdmins(values?: string[][]): Admin[] {
+  return rowsToObjects(values)
+    .filter((r) => r.id || r.name)
+    .map((r, i) => ({
+      id: r.id || `admin-${i + 1}`,
+      name: r.name || 'Admin',
+      email: r.email || '',
+      department: r.department || 'Operations',
+      color: /^#[0-9a-fA-F]{3,8}$/.test(r.color) ? r.color : '#f97316',
+      avatarUrl: r.avatarUrl || undefined,
+    }));
+}
+
+function parseProjects(values?: string[][]): Project[] {
+  const validStatuses: ProjectStatus[] = ['Active', 'In Progress', 'On Hold', 'Completed'];
+  const validPriorities: ProjectPriority[] = ['High', 'Medium', 'Low'];
+  const validTypes: ProjectType[] = ['social_media', 'branding'];
+  const validCycles: BillingCycle[] = [
+    '1 to 30 or 31',
+    '5 to 5',
+    '10 to 10',
+    '15 to 15',
+    '20 to 20',
+    '25 to 25',
+  ];
+
+  return rowsToObjects(values)
+    .filter((r) => r.id || r.name)
+    .map((r, i) => ({
+      id: r.id || `proj-${i + 1}`,
+      name: r.name || 'Untitled Project',
+      adminId: r.adminId || 'admin-1',
+      designerId: r.designerId || undefined,
+      status: validStatuses.includes(r.status as ProjectStatus)
+        ? (r.status as ProjectStatus)
+        : 'Active',
+      priority: validPriorities.includes(r.priority as ProjectPriority)
+        ? (r.priority as ProjectPriority)
+        : 'Medium',
+      projectType: validTypes.includes(r.projectType as ProjectType)
+        ? (r.projectType as ProjectType)
+        : 'social_media',
+      billingCycle: validCycles.includes(r.billingCycle as BillingCycle)
+        ? (r.billingCycle as BillingCycle)
+        : '1 to 30 or 31',
+      category: r.category || undefined,
+      description: r.description || undefined,
+      startDate: r.startDate || undefined,
+      endDate: r.endDate || undefined,
+      dueDate: r.dueDate || undefined,
+      createdAt: r.createdAt || new Date().toISOString().split('T')[0],
+    }));
+}
+
+function parseDesigners(values?: string[][]): Designer[] {
+  const validStatuses = ['Available', 'Busy', 'On Leave'];
+  return rowsToObjects(values)
+    .filter((r) => r.id || r.name)
+    .map((r, i) => ({
+      id: r.id || `des-${i + 1}`,
+      name: r.name || 'Designer',
+      email: r.email || '',
+      role: r.role || 'Designer',
+      status: validStatuses.includes(r.status)
+        ? (r.status as Designer['status'])
+        : 'Available',
+      phone: r.phone || undefined,
+      allocatedAdminIds: r.allocatedAdminIds
+        ? r.allocatedAdminIds
+            .split(',')
+            .map((s) => s.trim())
+            .filter(Boolean)
+        : [],
+      avatarUrl: r.avatarUrl || undefined,
+    }));
+}
+
+function parseMovements(values?: string[][]): ClientMovement[] {
+  return rowsToObjects(values)
+    .filter((r) => r.id || r.projectName)
+    .map((r, i) => {
+      const clientType: ClientMovementType =
+        r.clientType === 'exit' ? 'exit' : 'onboarded';
+      const projectType: ProjectType | undefined =
+        r.projectType === 'social_media' || r.projectType === 'branding'
+          ? r.projectType
+          : undefined;
+
+      return {
+        id: r.id || `cm-${i + 1}`,
+        clientType,
+        projectName: r.projectName || '',
+        projectId: r.projectId || undefined,
+        adminId: r.adminId || undefined,
+        month: r.month || (r.date ? r.date.slice(0, 7) : ''),
+        date: r.date || '',
+        brandType: r.brandType || undefined,
+        projectType,
+        exitReason: r.exitReason || undefined,
+        notes: r.notes || undefined,
+        createdAt: r.createdAt || new Date().toISOString(),
+      };
+    });
+}
+
+function parseDevices(values?: string[][]): DeviceAllocation[] {
+  const validTypes: DeviceType[] = [
+    'smartphone',
+    'laptop',
+    'tablet',
+    'hotspot',
+    'other',
+  ];
+  const validStatuses = ['Active', 'Spare', 'In Repair', 'Returned'];
+
+  return rowsToObjects(values)
+    .filter((r) => r.id || r.deviceName)
+    .map((r, i) => ({
+      id: r.id || `dev-${i + 1}`,
+      adminId: r.adminId || 'admin-1',
+      adminName: r.adminName || undefined,
+      deviceName: r.deviceName || '',
+      simNumber: r.simNumber || '',
+      deviceType: validTypes.includes(r.deviceType as DeviceType)
+        ? (r.deviceType as DeviceType)
+        : 'smartphone',
+      carrier: r.carrier || undefined,
+      imeiOrSerial: r.imeiOrSerial || undefined,
+      status: validStatuses.includes(r.status)
+        ? (r.status as DeviceAllocation['status'])
+        : 'Active',
+      allocatedDate: r.allocatedDate || '',
+      notes: r.notes || undefined,
+      createdAt: r.createdAt || new Date().toISOString(),
+    }));
+}
+
+function parseSettings(values?: string[][]): {
+  passcode: string | null;
+  username: string | null;
+} {
+  const rows = rowsToObjects(values);
+  const passEntry = rows.find((r) => r.key === 'adminPasscode');
+  const userEntry = rows.find((r) => r.key === 'adminUsername');
+  return {
+    passcode: passEntry?.value && passEntry.value.length >= 4 ? passEntry.value : null,
+    username: userEntry?.value ? userEntry.value.trim() : null,
+  };
+}
+
+interface AppsScriptGetResponse {
+  ok: boolean;
+  error?: string;
+  spreadsheetTitle?: string;
+  spreadsheetUrl?: string;
+  sheetTitles?: string[];
+  missingTabs?: string[];
+  tables?: Record<string, string[][]>;
+}
+
+interface AppsScriptPostResponse {
+  ok: boolean;
+  error?: string;
+  updatedAt?: string;
+  spreadsheetTitle?: string;
+  spreadsheetUrl?: string;
+}
+
+async function postToAppsScript(
+  webAppUrl: string,
+  payload: Record<string, unknown>
+): Promise<AppsScriptPostResponse> {
+  const res = await fetch(webAppUrl.trim(), {
+    method: 'POST',
+    // Use text/plain so browsers skip CORS preflight (OPTIONS) which Apps Script does not support
+    headers: {
+      'Content-Type': 'text/plain;charset=utf-8',
+    },
+    body: JSON.stringify(payload),
+  });
+
+  const text = await res.text();
+  let parsed: AppsScriptPostResponse;
+  try {
+    parsed = JSON.parse(text) as AppsScriptPostResponse;
+  } catch {
+    throw new Error(
+      'Invalid response from Google Apps Script. Make sure "Who has access" is set to "Anyone" and you updated doPost(e).'
+    );
+  }
+
+  if (!res.ok || !parsed.ok) {
+    throw new Error(parsed.error || `Apps Script request failed (${res.status})`);
+  }
+
+  return parsed;
+}
+
+// --- Load all data from Apps Script Web App URL (No Google Login required) ---
+export async function loadWorkspaceFromWebApp(webAppUrl: string): Promise<{
+  metadata: WebAppMetadata;
+  data: Partial<WorkspaceSheetData>;
+}> {
+  const cleanUrl = webAppUrl.trim();
+  const separator = cleanUrl.includes('?') ? '&' : '?';
+  const res = await fetch(`${cleanUrl}${separator}_ts=${Date.now()}`, {
+    method: 'GET',
+  });
+
+  const text = await res.text();
+  let json: AppsScriptGetResponse;
+  try {
+    json = JSON.parse(text) as AppsScriptGetResponse;
+  } catch {
+    throw new Error(
+      'Could not read JSON from that URL. Verify you deployed as Web app with "Who has access: Anyone" and added doGet(e).'
+    );
+  }
+
+  if (!res.ok || !json.ok) {
+    throw new Error(json.error || `Failed to load sheet (${res.status})`);
+  }
+
+  const tables = json.tables || {};
+  const data: Partial<WorkspaceSheetData> = {};
+
+  if (tables[SHEET_TABS.ADMINS]?.length) {
+    data.admins = parseAdmins(tables[SHEET_TABS.ADMINS]);
+  }
+  if (tables[SHEET_TABS.PROJECTS]?.length) {
+    data.projects = parseProjects(tables[SHEET_TABS.PROJECTS]);
+  }
+  if (tables[SHEET_TABS.DESIGNERS]?.length) {
+    data.designers = parseDesigners(tables[SHEET_TABS.DESIGNERS]);
+  }
+  if (tables[SHEET_TABS.MOVEMENTS]?.length) {
+    data.movements = parseMovements(tables[SHEET_TABS.MOVEMENTS]);
+  }
+  if (tables[SHEET_TABS.DEVICES]?.length) {
+    data.devices = parseDevices(tables[SHEET_TABS.DEVICES]);
+  }
+  if (tables[SHEET_TABS.SETTINGS]?.length) {
+    const settings = parseSettings(tables[SHEET_TABS.SETTINGS]);
+    if (settings.passcode) data.passcode = settings.passcode;
+    if (settings.username) data.username = settings.username;
+  }
+
+  return {
+    metadata: {
+      spreadsheetTitle: json.spreadsheetTitle || 'Connected Google Sheet',
+      spreadsheetUrl: json.spreadsheetUrl || '',
+      sheetTitles: json.sheetTitles || [],
+      missingTabs: json.missingTabs || [],
+    },
+    data,
+  };
+}
+
+// --- Write Helpers ---
+export async function writeAdminsToSheet(webAppUrl: string, admins: Admin[]) {
+  await postToAppsScript(webAppUrl, {
+    action: 'writeTab',
+    tabName: SHEET_TABS.ADMINS,
+    rows: serializeAdmins(admins),
+  });
+}
+
+export async function writeProjectsToSheet(webAppUrl: string, projects: Project[]) {
+  await postToAppsScript(webAppUrl, {
+    action: 'writeTab',
+    tabName: SHEET_TABS.PROJECTS,
+    rows: serializeProjects(projects),
+  });
+}
+
+export async function writeAdminsAndProjectsToSheet(
+  webAppUrl: string,
+  admins: Admin[],
+  projects: Project[]
+) {
+  await postToAppsScript(webAppUrl, {
+    action: 'writeTabs',
+    tabs: [
+      { tabName: SHEET_TABS.ADMINS, rows: serializeAdmins(admins) },
+      { tabName: SHEET_TABS.PROJECTS, rows: serializeProjects(projects) },
+    ],
+  });
+}
+
+export async function writeProjectsAndMovementsToSheet(
+  webAppUrl: string,
+  projects: Project[],
+  movements: ClientMovement[]
+) {
+  await postToAppsScript(webAppUrl, {
+    action: 'writeTabs',
+    tabs: [
+      { tabName: SHEET_TABS.PROJECTS, rows: serializeProjects(projects) },
+      { tabName: SHEET_TABS.MOVEMENTS, rows: serializeMovements(movements) },
+    ],
+  });
+}
+
+export async function writeDesignersToSheet(webAppUrl: string, designers: Designer[]) {
+  await postToAppsScript(webAppUrl, {
+    action: 'writeTab',
+    tabName: SHEET_TABS.DESIGNERS,
+    rows: serializeDesigners(designers),
+  });
+}
+
+export async function writeMovementsToSheet(
+  webAppUrl: string,
+  movements: ClientMovement[]
+) {
+  await postToAppsScript(webAppUrl, {
+    action: 'writeTab',
+    tabName: SHEET_TABS.MOVEMENTS,
+    rows: serializeMovements(movements),
+  });
+}
+
+export async function writeDevicesToSheet(
+  webAppUrl: string,
+  devices: DeviceAllocation[]
+) {
+  await postToAppsScript(webAppUrl, {
+    action: 'writeTab',
+    tabName: SHEET_TABS.DEVICES,
+    rows: serializeDevices(devices),
+  });
+}
+
+export async function writePasscodeToSheet(
+  webAppUrl: string,
+  passcode: string,
+  username: string = DEFAULT_ADMIN_USERNAME
+) {
+  await postToAppsScript(webAppUrl, {
+    action: 'updatePasscode',
+    passcode,
+    username,
+  });
+}
+
+export async function syncAllDataToSheet(
+  webAppUrl: string,
+  data: WorkspaceSheetData
+): Promise<void> {
+  await postToAppsScript(webAppUrl, {
+    action: 'syncAll',
+    tabs: [
+      { tabName: SHEET_TABS.ADMINS, rows: serializeAdmins(data.admins) },
+      { tabName: SHEET_TABS.PROJECTS, rows: serializeProjects(data.projects) },
+      { tabName: SHEET_TABS.DESIGNERS, rows: serializeDesigners(data.designers) },
+      { tabName: SHEET_TABS.MOVEMENTS, rows: serializeMovements(data.movements) },
+      { tabName: SHEET_TABS.DEVICES, rows: serializeDevices(data.devices) },
+      {
+        tabName: SHEET_TABS.SETTINGS,
+        rows: serializeSettings(data.passcode, data.username),
+      },
+    ],
+  });
+}

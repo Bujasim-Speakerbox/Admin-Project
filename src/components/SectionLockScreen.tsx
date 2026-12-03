@@ -31,11 +31,6 @@ export const SectionLockScreen: React.FC<SectionLockScreenProps> = ({
     }
   };
 
-  const handleFillDemo = () => {
-    setEnteredPassword(currentPassword);
-    setError('');
-  };
-
   return (
     <div id="section-lock-container" className="py-12 px-4 flex items-center justify-center min-h-[500px]">
       <div className="bg-white border border-zinc-200 rounded-3xl p-8 sm:p-10 max-w-md w-full shadow-lg text-center space-y-6 relative overflow-hidden">
@@ -109,14 +104,11 @@ export const SectionLockScreen: React.FC<SectionLockScreenProps> = ({
         {/* Footer Quick Options */}
         <div className="pt-4 border-t border-zinc-100 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-zinc-500">
           <div className="flex items-center gap-1.5">
-            <span className="font-medium">Passcode hint:</span>
-            <button
-              type="button"
-              onClick={handleFillDemo}
-              className="text-orange-600 hover:text-orange-700 font-bold underline cursor-pointer"
-            >
-              {currentPassword === '12345' ? 'Use default (12345)' : 'Quick-fill'}
-            </button>
+            {currentPassword === '12345' ? (
+              <span className="font-medium text-orange-600">Preset passcode: 12345</span>
+            ) : (
+              <span className="font-medium text-zinc-500">Protected by admin passcode</span>
+            )}
           </div>
 
           {onOpenChangePassword && (

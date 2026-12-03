@@ -7,6 +7,7 @@ interface ConfirmDeleteModalProps {
   onConfirm: () => void;
   title: string;
   description: string;
+  sheetImpactNote?: string;
 }
 
 export const ConfirmDeleteModal: React.FC<ConfirmDeleteModalProps> = ({
@@ -15,6 +16,7 @@ export const ConfirmDeleteModal: React.FC<ConfirmDeleteModalProps> = ({
   onConfirm,
   title,
   description,
+  sheetImpactNote,
 }) => {
   if (!isOpen) return null;
 
@@ -27,7 +29,12 @@ export const ConfirmDeleteModal: React.FC<ConfirmDeleteModalProps> = ({
           </div>
 
           <h3 className="text-base font-bold text-black mb-2">{title}</h3>
-          <p className="text-xs text-zinc-600 mb-6 leading-relaxed">{description}</p>
+          <p className="text-xs text-zinc-600 mb-4 leading-relaxed">{description}</p>
+          {sheetImpactNote && (
+            <div className="mb-5 p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-[11px] font-semibold text-emerald-900">
+              {sheetImpactNote}
+            </div>
+          )}
 
           <div className="flex items-center justify-center gap-3">
             <button

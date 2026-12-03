@@ -1,27 +1,21 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { onAuthStateChanged, signInWithPopup, signOut, User } from 'firebase/auth';
-import { auth, googleProvider } from './firebase';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
-  BOOTSTRAP_ADMIN_EMAIL,
-  WorkspaceMetadata,
-  checkAndInitializeWorkspace,
-  subscribeToWorkspace,
-  saveAdminToCloud,
-  deleteAdminAndProjectsFromCloud,
-  saveProjectToCloud,
-  updateProjectStatusInCloud,
-  deleteProjectAndMovementsFromCloud,
-  saveDesignerToCloud,
-  deleteDesignerFromCloud,
-  saveMovementToCloud,
-  deleteMovementFromCloud,
-  saveDeviceToCloud,
-  deleteDeviceFromCloud,
-  updatePasscodeInCloud,
-  updateWorkspaceMemberEmailsInCloud,
-  resetCloudWorkspaceToSeed,
-  syncCurrentStateToCloud,
-} from './services/firestoreSync';
+  SHEET_TABS,
+  loadWorkspaceFromWebApp,
+  writeAdminsToSheet,
+  writeProjectsToSheet,
+  writeAdminsAndProjectsToSheet,
+  writeProjectsAndMovementsToSheet,
+  writeDesignersToSheet,
+  writeMovementsToSheet,
+  writeDevicesToSheet,
+  writePasscodeToSheet,
+  syncAllDataToSheet,
+} from './services/googleSheetsSync';
+import {
+  DEFAULT_ADMIN_PASSCODE,
+  DEFAULT_ADMIN_USERNAME,
+} from './utils/appsScriptTemplate';
 import { Navbar } from './components/Navbar';
 import { StatsBar } from './components/StatsBar';
 import { AdminCard } from './components/AdminCard';
@@ -37,12 +31,15 @@ import { DeviceModal } from './components/modals/DeviceModal';
 import { AdminLoginModal } from './components/modals/AdminLoginModal';
 import { ChangePasswordModal } from './components/modals/ChangePasswordModal';
 import { ConfirmDeleteModal } from './components/modals/ConfirmDeleteModal';
-import { TeamCloudModal } from './components/modals/TeamCloudModal';
+import {
+  GoogleSheetsModal,
+  SheetConnectionStatus,
+} from './components/modals/GoogleSheetsModal';
 import { SectionLockScreen } from './components/SectionLockScreen';
 import { AdminDesignerAllotment } from './components/AdminDesignerAllotment';
 import { ActiveTab, Admin, Project, ProjectStatus, Designer, ProjectType, ClientMovement, ClientMovementType, DeviceAllocation } from './types';
 import { INITIAL_ADMINS, INITIAL_PROJECTS, INITIAL_DESIGNERS, INITIAL_CLIENT_MOVEMENTS, INITIAL_DEVICES } from './data/initialData';
-import { FolderKanban, UserPlus, Columns, Rows, Cloud, AlertCircle, X, Share2 } from 'lucide-react';
+import { FolderKanban, UserPlus, Columns, Rows, FileSpreadsheet, AlertCircle, X, Code2 } from 'lucide-react';
 
 const STORAGE_KEYS = {
   ADMINS: 'admin_portal_admins_v1',
@@ -52,6 +49,9 @@ const STORAGE_KEYS = {
   DEVICES: 'admin_portal_devices_v1',
   AUTH: 'admin_portal_auth_v1',
   PASSWORD: 'admin_portal_password_v1',
+  USERNAME: 'admin_portal_username_v1',
+  WEBAPP_URL: 'admin_portal_webapp_url_v1',
+  SHEET_TITLE: 'admin_portal_sheet_title_v1',
 };
 
 export default function App() {
@@ -60,71 +60,63 @@ export default function App() {
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [adminViewMode, setAdminViewMode] = useState<'kanban' | 'stack'>('kanban');
 
-  // Authentication & Passcode State
+  // Authentication & Preset Passcode State (Synced with Sheet Settings tab)
   const [isAdminLoggedIn, setIsAdminLoggedIn] = useState<boolean>(() => {
     return localStorage.getItem(STORAGE_KEYS.AUTH) === 'true';
   });
   const [adminPassword, setAdminPassword] = useState<string>(() => {
-    return localStorage.getItem(STORAGE_KEYS.PASSWORD) || '12345';
+    return localStorage.getItem(STORAGE_KEYS.PASSWORD) || DEFAULT_ADMIN_PASSCODE;
+  });
+  const [adminUsername, setAdminUsername] = useState<string>(() => {
+    return localStorage.getItem(STORAGE_KEYS.USERNAME) || DEFAULT_ADMIN_USERNAME;
   });
   const [isAdminLoginModalOpen, setIsAdminLoginModalOpen] = useState(false);
   const [isChangePasswordModalOpen, setIsChangePasswordModalOpen] = useState(false);
   const [pendingAuthAction, setPendingAuthAction] = useState<(() => void) | null>(null);
 
-  // Firebase Cloud Auth & Sync State
-  const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
-  const [authReady, setAuthReady] = useState(false);
-  const [cloudStatus, setCloudStatus] = useState<'local' | 'connecting' | 'synced' | 'unauthorized'>('local');
-  const [workspaceMeta, setWorkspaceMeta] = useState<WorkspaceMetadata | null>(null);
-  const [isTeamCloudModalOpen, setIsTeamCloudModalOpen] = useState(false);
-  const [cloudError, setCloudError] = useState<string | null>(null);
+  // Google Sheets Web App Sync State (No Google Sign-In Required)
+  const [webAppUrl, setWebAppUrl] = useState<string>(() => {
+    return (
+      localStorage.getItem(STORAGE_KEYS.WEBAPP_URL) ||
+      import.meta.env.VITE_GOOGLE_APPS_SCRIPT_URL ||
+      ''
+    );
+  });
+  const [spreadsheetTitle, setSpreadsheetTitle] = useState<string>(() => {
+    return localStorage.getItem(STORAGE_KEYS.SHEET_TITLE) || '';
+  });
+  const [spreadsheetUrl, setSpreadsheetUrl] = useState<string>('');
+  const [missingTabs, setMissingTabs] = useState<string[]>([]);
+  const [sheetStatus, setSheetStatus] = useState<SheetConnectionStatus>('disconnected');
+  const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
+  const [isSheetsModalOpen, setIsSheetsModalOpen] = useState(false);
+  const [sheetError, setSheetError] = useState<string | null>(null);
 
-  const notifyIfNotSynced = (actionLabel: string) => {
-    if (cloudStatus === 'local') {
-      setCloudError(
-        `Saved ${actionLabel} on this browser only — sign in with Google ("Sign in to Sync") to store permanently in Firestore and sync across devices.`
-      );
-    } else if (cloudStatus === 'connecting') {
-      setCloudError(
-        `Firestore is still connecting while saving ${actionLabel}. Wait 2 seconds and retry or use Live Cloud Sync -> Sync Screen to Cloud.`
-      );
-    } else if (cloudStatus === 'unauthorized') {
-      setCloudError(
-        `This Google account is not authorized to save ${actionLabel} to the shared Firestore workspace.`
-      );
+  const handleSheetApiError = useCallback((err: unknown, contextLabel: string) => {
+    console.error(`Google Sheets ${contextLabel} error:`, err);
+    const msg = err instanceof Error ? err.message : String(err);
+    setSheetError(`Google Sheets error (${contextLabel}): ${msg}`);
+  }, []);
+
+  const runSheetWrite = useCallback(
+    (task: Promise<void>, contextLabel: string) => {
+      task
+        .then(() => {
+          setLastSyncedAt(new Date().toLocaleTimeString());
+          setSheetError(null);
+        })
+        .catch((err) => handleSheetApiError(err, contextLabel));
+    },
+    [handleSheetApiError]
+  );
+
+  const handleChangePassword = async (newPass: string) => {
+    if (sheetStatus === 'connected' && webAppUrl) {
+      await writePasscodeToSheet(webAppUrl, newPass, adminUsername);
+      setLastSyncedAt(new Date().toLocaleTimeString());
     }
-  };
-
-  const runCloudWrite = (promise: Promise<unknown>, actionLabel: string) => {
-    promise.catch((err) => {
-      console.error(`Firebase ${actionLabel} error:`, err);
-      let msg = err instanceof Error ? err.message : String(err);
-      try {
-        const parsed = JSON.parse(msg);
-        if (parsed && typeof parsed.error === 'string') {
-          msg = parsed.error;
-        }
-      } catch {
-        // use raw message
-      }
-      if (msg.includes('Quota exceeded')) {
-        setCloudError(
-          `Firestore daily free-tier quota exceeded while ${actionLabel}. Quota resets tomorrow.`
-        );
-      } else {
-        setCloudError(`Failed to sync ${actionLabel} to Firebase: ${msg}`);
-      }
-    });
-  };
-
-  const handleChangePassword = (newPass: string) => {
     setAdminPassword(newPass);
     localStorage.setItem(STORAGE_KEYS.PASSWORD, newPass);
-    if (cloudStatus === 'synced') {
-      runCloudWrite(updatePasscodeInCloud(newPass), 'passcode');
-    } else {
-      notifyIfNotSynced('passcode');
-    }
   };
 
   // Core Data States with localStorage persistence
@@ -215,7 +207,7 @@ export default function App() {
     localStorage.setItem(STORAGE_KEYS.AUTH, isAdminLoggedIn ? 'true' : 'false');
   }, [isAdminLoggedIn]);
 
-  // Keep a ref to current data so first-time Firebase initialization seeds current state
+  // Keep a ref to current data for full-sheet sync/push
   const latestSeedRef = useRef({
     admins,
     projects,
@@ -223,6 +215,7 @@ export default function App() {
     movements,
     devices,
     passcode: adminPassword,
+    username: adminUsername,
   });
   latestSeedRef.current = {
     admins,
@@ -231,121 +224,93 @@ export default function App() {
     movements,
     devices,
     passcode: adminPassword,
+    username: adminUsername,
   };
 
-  // Firebase Auth & Real-time Firestore Workspace Sync
-  useEffect(() => {
-    let unsubWorkspace: (() => void) | null = null;
-    let isDisposed = false;
+  // Load latest rows from connected Apps Script Web App URL
+  const refreshFromGoogleSheet = useCallback(
+    async (targetUrl: string, silent = false) => {
+      const cleanUrl = targetUrl.trim();
+      if (!cleanUrl) return;
 
-    const unsubAuth = onAuthStateChanged(auth, async (user) => {
-      if (unsubWorkspace) {
-        unsubWorkspace();
-        unsubWorkspace = null;
+      if (!silent) {
+        setSheetStatus('loading');
+        setSheetError(null);
       }
 
-      setFirebaseUser(user);
-      setAuthReady(true);
-      setCloudError(null);
-
-      if (!user || !user.email) {
-        setCloudStatus('local');
-        setWorkspaceMeta(null);
-        return;
-      }
-
-      setCloudStatus('connecting');
       try {
-        const result = await checkAndInitializeWorkspace(user, latestSeedRef.current);
-        if (isDisposed) return;
+        const { metadata, data } = await loadWorkspaceFromWebApp(cleanUrl);
+        setWebAppUrl(cleanUrl);
+        setSpreadsheetTitle(metadata.spreadsheetTitle);
+        setSpreadsheetUrl(metadata.spreadsheetUrl);
+        setMissingTabs(metadata.missingTabs);
+        localStorage.setItem(STORAGE_KEYS.WEBAPP_URL, cleanUrl);
+        localStorage.setItem(STORAGE_KEYS.SHEET_TITLE, metadata.spreadsheetTitle);
 
-        if (result.status === 'unauthorized') {
-          setCloudStatus('unauthorized');
-          setWorkspaceMeta(null);
-          return;
+        if (metadata.missingTabs.length > 0) {
+          setSheetStatus('needs_setup');
+        } else {
+          setSheetStatus('connected');
         }
 
-        if (result.workspace) {
-          setWorkspaceMeta(result.workspace);
+        if (data.admins && data.admins.length > 0) setAdmins(data.admins);
+        if (data.projects && data.projects.length > 0) setProjects(data.projects);
+        if (data.designers && data.designers.length > 0) setDesigners(data.designers);
+        if (data.movements && data.movements.length > 0) setMovements(data.movements);
+        if (data.devices && data.devices.length > 0) setDevices(data.devices);
+        if (data.passcode) {
+          setAdminPassword(data.passcode);
+          localStorage.setItem(STORAGE_KEYS.PASSWORD, data.passcode);
         }
-        setCloudStatus('synced');
+        if (data.username) {
+          setAdminUsername(data.username);
+          localStorage.setItem(STORAGE_KEYS.USERNAME, data.username);
+        }
 
-        unsubWorkspace = subscribeToWorkspace(user.email, {
-          onWorkspace: (meta) => setWorkspaceMeta(meta),
-          onPasscode: (passcode) => {
-            setAdminPassword(passcode);
-            localStorage.setItem(STORAGE_KEYS.PASSWORD, passcode);
-          },
-          onAdmins: (list) => setAdmins(list),
-          onProjects: (list) => setProjects(list),
-          onDesigners: (list) => setDesigners(list),
-          onMovements: (list) => setMovements(list),
-          onDevices: (list) => setDevices(list),
-        });
+        setLastSyncedAt(new Date().toLocaleTimeString());
       } catch (err) {
-        if (isDisposed) return;
-        console.error('Firebase workspace sync error:', err);
-        setCloudError(
-          err instanceof Error
-            ? 'Could not sync with Firebase workspace. Please verify permissions or retry.'
-            : 'Firebase workspace sync error.'
-        );
-        setCloudStatus('unauthorized');
+        if (!silent) {
+          setSheetStatus('disconnected');
+        }
+        handleSheetApiError(err, 'loading Google Sheet');
+        throw err;
       }
-    });
+    },
+    [handleSheetApiError]
+  );
 
-    return () => {
-      isDisposed = true;
-      unsubAuth();
-      if (unsubWorkspace) unsubWorkspace();
-    };
+  // Auto-load saved Google Sheet Web App URL on startup
+  useEffect(() => {
+    if (webAppUrl) {
+      refreshFromGoogleSheet(webAppUrl, false).catch(() => {
+        // Error surfaced in sheetError banner
+      });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const handleGoogleSignIn = async () => {
-    setCloudError(null);
-    try {
-      await signInWithPopup(auth, googleProvider);
-    } catch (err) {
-      const code = (err as { code?: string })?.code || '';
-      const msg = err instanceof Error ? err.message : 'Google sign-in failed.';
-      if (code === 'auth/popup-closed-by-user' || msg.includes('popup-closed-by-user')) {
-        return;
-      }
-      if (code === 'auth/popup-blocked' || msg.includes('popup-blocked')) {
-        setCloudError(
-          'Your browser blocked the Google Sign-In popup. Please allow popups for this site and click "Sign in with Google" again.'
-        );
-      } else if (code === 'auth/unauthorized-domain') {
-        setCloudError(
-          'This domain is not authorized for Google Sign-In in Firebase Authentication. Add this domain under Firebase Console -> Authentication -> Settings -> Authorized domains.'
-        );
-      } else if (code === 'auth/network-request-failed') {
-        setCloudError(
-          'Network error during Google Sign-In. Check your internet connection and retry.'
-        );
-      } else {
-        setCloudError(msg);
-      }
-    }
+  const handleConnectWebAppUrl = async (url: string) => {
+    await refreshFromGoogleSheet(url, false);
   };
 
-  const handleGoogleSignOut = async () => {
-    await signOut(auth);
-    setCloudStatus('local');
-    setWorkspaceMeta(null);
+  const handleDisconnectSheet = () => {
+    setWebAppUrl('');
+    setSpreadsheetTitle('');
+    setSpreadsheetUrl('');
+    setMissingTabs([]);
+    setLastSyncedAt(null);
+    setSheetStatus('disconnected');
+    localStorage.removeItem(STORAGE_KEYS.WEBAPP_URL);
+    localStorage.removeItem(STORAGE_KEYS.SHEET_TITLE);
   };
 
-  const handleUpdateMemberEmails = async (nextEmails: string[]) => {
-    await updateWorkspaceMemberEmailsInCloud(nextEmails);
+  const handlePushCurrentDataToSheet = async () => {
+    if (!webAppUrl) return;
+    await syncAllDataToSheet(webAppUrl, latestSeedRef.current);
+    setMissingTabs([]);
+    setSheetStatus('connected');
+    setLastSyncedAt(new Date().toLocaleTimeString());
   };
-
-  const handlePushCurrentStateToCloud = async () => {
-    return syncCurrentStateToCloud(latestSeedRef.current, activeMemberEmails);
-  };
-
-  const activeMemberEmails =
-    workspaceMeta?.memberEmails ||
-    (firebaseUser?.email ? [firebaseUser.email] : [BOOTSTRAP_ADMIN_EMAIL]);
 
   // Auth Handler helpers with pending action execution
   const handleLoginSuccess = () => {
@@ -400,13 +365,53 @@ export default function App() {
     isOpen: boolean;
     title: string;
     description: string;
+    sheetImpactNote?: string;
     onConfirm: () => void;
   }>({
     isOpen: false,
     title: '',
     description: '',
+    sheetImpactNote: undefined,
     onConfirm: () => {},
   });
+
+  // Periodic background refresh (20s) when connected so multi-device edits appear automatically
+  useEffect(() => {
+    if (
+      sheetStatus !== 'connected' ||
+      !webAppUrl ||
+      isAdminModalOpen ||
+      isProjectModalOpen ||
+      isDesignerModalOpen ||
+      isClientModalOpen ||
+      isDeviceModalOpen ||
+      deleteModalConfig.isOpen ||
+      isChangePasswordModalOpen
+    ) {
+      return;
+    }
+
+    const timer = window.setInterval(() => {
+      refreshFromGoogleSheet(webAppUrl, true).catch(() => {
+        // Silent background poll
+      });
+    }, 20000);
+
+    return () => window.clearInterval(timer);
+  }, [
+    sheetStatus,
+    webAppUrl,
+    isAdminModalOpen,
+    isProjectModalOpen,
+    isDesignerModalOpen,
+    isClientModalOpen,
+    isDeviceModalOpen,
+    deleteModalConfig.isOpen,
+    isChangePasswordModalOpen,
+    refreshFromGoogleSheet,
+  ]);
+
+  const isSheetWriteReady = sheetStatus === 'connected' && Boolean(webAppUrl);
 
   // --- CRUD Operations for Admins ---
   const handleOpenAddAdmin = () => {
@@ -424,28 +429,22 @@ export default function App() {
   };
 
   const handleSaveAdmin = (adminData: Omit<Admin, 'id'> & { id?: string }) => {
-    const isNew = !adminData.id;
-    let targetAdmin: Admin;
+    let nextAdmins: Admin[];
     if (adminData.id) {
-      const existing = admins.find((a) => a.id === adminData.id);
-      targetAdmin = { ...(existing || {}), ...adminData } as Admin;
-      setAdmins((prev) =>
-        prev.map((a) => (a.id === adminData.id ? { ...a, ...adminData } : a))
+      nextAdmins = admins.map((a) =>
+        a.id === adminData.id ? { ...a, ...adminData } : a
       );
     } else {
-      targetAdmin = {
+      const targetAdmin: Admin = {
         ...adminData,
         id: `admin-${Date.now()}`,
       };
-      setAdmins((prev) => [...prev, targetAdmin]);
+      nextAdmins = [...admins, targetAdmin];
     }
-    if (cloudStatus === 'synced') {
-      runCloudWrite(
-        saveAdminToCloud(targetAdmin, isNew, activeMemberEmails),
-        'admin'
-      );
-    } else {
-      notifyIfNotSynced('admin');
+
+    setAdmins(nextAdmins);
+    if (isSheetWriteReady) {
+      runSheetWrite(writeAdminsToSheet(webAppUrl, nextAdmins), 'saving admin');
     }
   };
 
@@ -460,17 +459,19 @@ export default function App() {
         isOpen: true,
         title: `Delete Admin "${admin.name}"?`,
         description: `Are you sure you want to delete ${admin.name}? This will remove the admin and delete their ${adminProjects.length} assigned project(s).`,
+        sheetImpactNote: isSheetWriteReady
+          ? `This will also update the "${SHEET_TABS.ADMINS}" and "${SHEET_TABS.PROJECTS}" tabs in Google Sheet "${spreadsheetTitle}".`
+          : undefined,
         onConfirm: () => {
-          const projectIdsToDelete = adminProjects.map((p) => p.id);
-          setAdmins((prev) => prev.filter((a) => a.id !== adminId));
-          setProjects((prev) => prev.filter((p) => p.adminId !== adminId));
-          if (cloudStatus === 'synced') {
-            runCloudWrite(
-              deleteAdminAndProjectsFromCloud(adminId, projectIdsToDelete),
-              'admin deletion'
+          const nextAdmins = admins.filter((a) => a.id !== adminId);
+          const nextProjects = projects.filter((p) => p.adminId !== adminId);
+          setAdmins(nextAdmins);
+          setProjects(nextProjects);
+          if (isSheetWriteReady) {
+            runSheetWrite(
+              writeAdminsAndProjectsToSheet(webAppUrl, nextAdmins, nextProjects),
+              'deleting admin'
             );
-          } else {
-            notifyIfNotSynced('admin deletion');
           }
         },
       });
@@ -497,29 +498,23 @@ export default function App() {
   const handleSaveProject = (
     projectData: Omit<Project, 'id' | 'createdAt'> & { id?: string }
   ) => {
-    const isNew = !projectData.id;
-    let targetProject: Project;
+    let nextProjects: Project[];
     if (projectData.id) {
-      const existing = projects.find((p) => p.id === projectData.id);
-      targetProject = { ...(existing || {}), ...projectData } as Project;
-      setProjects((prev) =>
-        prev.map((p) => (p.id === projectData.id ? { ...p, ...projectData } : p))
+      nextProjects = projects.map((p) =>
+        p.id === projectData.id ? { ...p, ...projectData } : p
       );
     } else {
-      targetProject = {
+      const targetProject: Project = {
         ...projectData,
         id: `proj-${Date.now()}`,
         createdAt: new Date().toISOString().split('T')[0],
       };
-      setProjects((prev) => [targetProject, ...prev]);
+      nextProjects = [targetProject, ...projects];
     }
-    if (cloudStatus === 'synced') {
-      runCloudWrite(
-        saveProjectToCloud(targetProject, isNew, activeMemberEmails),
-        'project'
-      );
-    } else {
-      notifyIfNotSynced('project');
+
+    setProjects(nextProjects);
+    if (isSheetWriteReady) {
+      runSheetWrite(writeProjectsToSheet(webAppUrl, nextProjects), 'saving project');
     }
   };
 
@@ -532,29 +527,21 @@ export default function App() {
         isOpen: true,
         title: `Delete Project "${project.name}"?`,
         description: `Are you sure you want to delete the project "${project.name}"? This will permanently remove the project from both "Admins & Assignments" and the "All Projects Directory".`,
+        sheetImpactNote: isSheetWriteReady
+          ? `This will also update the "${SHEET_TABS.PROJECTS}" and "${SHEET_TABS.MOVEMENTS}" tabs in Google Sheet "${spreadsheetTitle}".`
+          : undefined,
         onConfirm: () => {
-          const linkedMovementIds = movements
-            .filter((m) => m.projectId === projectId)
-            .map((m) => m.id);
-          // Remove from projects list (shared across Admins board and All Projects Directory)
-          setProjects((prev) => {
-            const updated = prev.filter((p) => p.id !== projectId);
-            localStorage.setItem(STORAGE_KEYS.PROJECTS, JSON.stringify(updated));
-            return updated;
-          });
-          // Also remove any linked movement records
-          setMovements((prev) => {
-            const updated = prev.filter((m) => m.projectId !== projectId);
-            localStorage.setItem(STORAGE_KEYS.MOVEMENTS, JSON.stringify(updated));
-            return updated;
-          });
-          if (cloudStatus === 'synced') {
-            runCloudWrite(
-              deleteProjectAndMovementsFromCloud(projectId, linkedMovementIds),
-              'project deletion'
+          const nextProjects = projects.filter((p) => p.id !== projectId);
+          const nextMovements = movements.filter((m) => m.projectId !== projectId);
+          setProjects(nextProjects);
+          setMovements(nextMovements);
+          localStorage.setItem(STORAGE_KEYS.PROJECTS, JSON.stringify(nextProjects));
+          localStorage.setItem(STORAGE_KEYS.MOVEMENTS, JSON.stringify(nextMovements));
+          if (isSheetWriteReady) {
+            runSheetWrite(
+              writeProjectsAndMovementsToSheet(webAppUrl, nextProjects, nextMovements),
+              'deleting project'
             );
-          } else {
-            notifyIfNotSynced('project deletion');
           }
         },
       });
@@ -563,17 +550,15 @@ export default function App() {
 
   const handleQuickStatusChange = (projectId: string, status: ProjectStatus) => {
     requireAdminAuth(() => {
-      const targetProject = projects.find((p) => p.id === projectId);
-      setProjects((prev) =>
-        prev.map((p) => (p.id === projectId ? { ...p, status } : p))
+      const nextProjects = projects.map((p) =>
+        p.id === projectId ? { ...p, status } : p
       );
-      if (cloudStatus === 'synced') {
-        runCloudWrite(
-          updateProjectStatusInCloud(projectId, status, targetProject, activeMemberEmails),
-          'project status'
+      setProjects(nextProjects);
+      if (isSheetWriteReady) {
+        runSheetWrite(
+          writeProjectsToSheet(webAppUrl, nextProjects),
+          'updating project status'
         );
-      } else {
-        notifyIfNotSynced('project status');
       }
     });
   };
@@ -597,28 +582,25 @@ export default function App() {
   const handleSaveDesigner = (
     designerData: Omit<Designer, 'id'> & { id?: string }
   ) => {
-    const isNew = !designerData.id;
-    let targetDesigner: Designer;
+    let nextDesigners: Designer[];
     if (designerData.id) {
-      const existing = designers.find((d) => d.id === designerData.id);
-      targetDesigner = { ...(existing || {}), ...designerData } as Designer;
-      setDesigners((prev) =>
-        prev.map((d) => (d.id === designerData.id ? { ...d, ...designerData } : d))
+      nextDesigners = designers.map((d) =>
+        d.id === designerData.id ? { ...d, ...designerData } : d
       );
     } else {
-      targetDesigner = {
+      const targetDesigner: Designer = {
         ...designerData,
         id: `des-${Date.now()}`,
       };
-      setDesigners((prev) => [...prev, targetDesigner]);
+      nextDesigners = [...designers, targetDesigner];
     }
-    if (cloudStatus === 'synced') {
-      runCloudWrite(
-        saveDesignerToCloud(targetDesigner, isNew, activeMemberEmails),
-        'designer'
+
+    setDesigners(nextDesigners);
+    if (isSheetWriteReady) {
+      runSheetWrite(
+        writeDesignersToSheet(webAppUrl, nextDesigners),
+        'saving designer'
       );
-    } else {
-      notifyIfNotSynced('designer');
     }
   };
 
@@ -631,15 +613,17 @@ export default function App() {
         isOpen: true,
         title: `Delete Designer "${designer.name}"?`,
         description: `Are you sure you want to delete or remove allotment for ${designer.name}?`,
+        sheetImpactNote: isSheetWriteReady
+          ? `This will also remove this row from the "${SHEET_TABS.DESIGNERS}" tab in Google Sheet "${spreadsheetTitle}".`
+          : undefined,
         onConfirm: () => {
-          setDesigners((prev) => prev.filter((d) => d.id !== designerId));
-          if (cloudStatus === 'synced') {
-            runCloudWrite(
-              deleteDesignerFromCloud(designerId),
-              'designer deletion'
+          const nextDesigners = designers.filter((d) => d.id !== designerId);
+          setDesigners(nextDesigners);
+          if (isSheetWriteReady) {
+            runSheetWrite(
+              writeDesignersToSheet(webAppUrl, nextDesigners),
+              'deleting designer'
             );
-          } else {
-            notifyIfNotSynced('designer deletion');
           }
         },
       });
@@ -666,33 +650,26 @@ export default function App() {
   const handleSaveClient = (
     movementData: Omit<ClientMovement, 'id' | 'createdAt'> & { id?: string }
   ) => {
-    const isNew = !movementData.id;
-    let targetMovement: ClientMovement;
+    let nextMovements: ClientMovement[];
     if (movementData.id) {
-      const existing = movements.find((m) => m.id === movementData.id);
-      targetMovement = { ...(existing || {}), ...movementData } as ClientMovement;
-      setMovements((prev) =>
-        prev.map((m) =>
-          m.id === movementData.id
-            ? { ...m, ...movementData }
-            : m
-        )
+      nextMovements = movements.map((m) =>
+        m.id === movementData.id ? { ...m, ...movementData } : m
       );
     } else {
-      targetMovement = {
+      const targetMovement: ClientMovement = {
         ...movementData,
         id: `cm-${Date.now()}`,
         createdAt: new Date().toISOString(),
       };
-      setMovements((prev) => [targetMovement, ...prev]);
+      nextMovements = [targetMovement, ...movements];
     }
-    if (cloudStatus === 'synced') {
-      runCloudWrite(
-        saveMovementToCloud(targetMovement, isNew, activeMemberEmails),
-        'client movement'
+
+    setMovements(nextMovements);
+    if (isSheetWriteReady) {
+      runSheetWrite(
+        writeMovementsToSheet(webAppUrl, nextMovements),
+        'saving client movement'
       );
-    } else {
-      notifyIfNotSynced('client movement');
     }
   };
 
@@ -704,15 +681,17 @@ export default function App() {
         isOpen: true,
         title: `Delete ${target.clientType === 'onboarded' ? 'Onboarded' : 'Exit'} Record for "${target.projectName}"?`,
         description: `Are you sure you want to remove this client movement record?`,
+        sheetImpactNote: isSheetWriteReady
+          ? `This will also remove this record from the "${SHEET_TABS.MOVEMENTS}" tab in Google Sheet "${spreadsheetTitle}".`
+          : undefined,
         onConfirm: () => {
-          setMovements((prev) => prev.filter((m) => m.id !== movementId));
-          if (cloudStatus === 'synced') {
-            runCloudWrite(
-              deleteMovementFromCloud(movementId),
-              'client movement deletion'
+          const nextMovements = movements.filter((m) => m.id !== movementId);
+          setMovements(nextMovements);
+          if (isSheetWriteReady) {
+            runSheetWrite(
+              writeMovementsToSheet(webAppUrl, nextMovements),
+              'deleting client movement'
             );
-          } else {
-            notifyIfNotSynced('client movement deletion');
           }
         },
       });
@@ -738,33 +717,26 @@ export default function App() {
   const handleSaveDevice = (
     deviceData: Omit<DeviceAllocation, 'id' | 'createdAt'> & { id?: string }
   ) => {
-    const isNew = !deviceData.id;
-    let targetDevice: DeviceAllocation;
+    let nextDevices: DeviceAllocation[];
     if (deviceData.id) {
-      const existing = devices.find((d) => d.id === deviceData.id);
-      targetDevice = { ...(existing || {}), ...deviceData } as DeviceAllocation;
-      setDevices((prev) =>
-        prev.map((d) =>
-          d.id === deviceData.id
-            ? { ...d, ...deviceData }
-            : d
-        )
+      nextDevices = devices.map((d) =>
+        d.id === deviceData.id ? { ...d, ...deviceData } : d
       );
     } else {
-      targetDevice = {
+      const targetDevice: DeviceAllocation = {
         ...deviceData,
         id: `dev-${Date.now()}`,
         createdAt: new Date().toISOString(),
       };
-      setDevices((prev) => [targetDevice, ...prev]);
+      nextDevices = [targetDevice, ...devices];
     }
-    if (cloudStatus === 'synced') {
-      runCloudWrite(
-        saveDeviceToCloud(targetDevice, isNew, activeMemberEmails),
-        'device allocation'
+
+    setDevices(nextDevices);
+    if (isSheetWriteReady) {
+      runSheetWrite(
+        writeDevicesToSheet(webAppUrl, nextDevices),
+        'saving device allocation'
       );
-    } else {
-      notifyIfNotSynced('device allocation');
     }
   };
 
@@ -777,15 +749,17 @@ export default function App() {
         isOpen: true,
         title: `Remove Device "${target.deviceName}"?`,
         description: `Are you sure you want to remove this device allocation from ${admin?.name || target.adminName || 'Admin'}? (SIM: ${target.simNumber})`,
+        sheetImpactNote: isSheetWriteReady
+          ? `This will also remove this row from the "${SHEET_TABS.DEVICES}" tab in Google Sheet "${spreadsheetTitle}".`
+          : undefined,
         onConfirm: () => {
-          setDevices((prev) => prev.filter((d) => d.id !== deviceId));
-          if (cloudStatus === 'synced') {
-            runCloudWrite(
-              deleteDeviceFromCloud(deviceId),
-              'device deletion'
+          const nextDevices = devices.filter((d) => d.id !== deviceId);
+          setDevices(nextDevices);
+          if (isSheetWriteReady) {
+            runSheetWrite(
+              writeDevicesToSheet(webAppUrl, nextDevices),
+              'deleting device'
             );
-          } else {
-            notifyIfNotSynced('device deletion');
           }
         },
       });
@@ -799,6 +773,9 @@ export default function App() {
         isOpen: true,
         title: 'Reset to Initial Seed Data?',
         description: 'This will reset all admins, projects, designer allotments, client movements, and device allocations back to original defaults.',
+        sheetImpactNote: isSheetWriteReady
+          ? `This will also overwrite all 6 tabs in Google Sheet "${spreadsheetTitle}" with the original preset seed data.`
+          : undefined,
         onConfirm: () => {
           setAdmins(INITIAL_ADMINS);
           setProjects(INITIAL_PROJECTS);
@@ -810,13 +787,19 @@ export default function App() {
           localStorage.removeItem(STORAGE_KEYS.DESIGNERS);
           localStorage.removeItem(STORAGE_KEYS.MOVEMENTS);
           localStorage.removeItem(STORAGE_KEYS.DEVICES);
-          if (cloudStatus === 'synced') {
-            runCloudWrite(
-              resetCloudWorkspaceToSeed(activeMemberEmails),
-              'workspace reset'
+          if (isSheetWriteReady) {
+            runSheetWrite(
+              syncAllDataToSheet(webAppUrl, {
+                admins: INITIAL_ADMINS,
+                projects: INITIAL_PROJECTS,
+                designers: INITIAL_DESIGNERS,
+                movements: INITIAL_CLIENT_MOVEMENTS,
+                devices: INITIAL_DEVICES,
+                passcode: adminPassword || DEFAULT_ADMIN_PASSCODE,
+                username: adminUsername || DEFAULT_ADMIN_USERNAME,
+              }),
+              'resetting sheet seed data'
             );
-          } else {
-            notifyIfNotSynced('workspace reset');
           }
         },
       });
@@ -851,23 +834,27 @@ export default function App() {
         onOpenAddDevice={() => handleOpenAddDevice()}
         onResetData={handleResetToInitialData}
         onOpenChangePassword={() => setIsChangePasswordModalOpen(true)}
-        firebaseUser={firebaseUser}
-        cloudStatus={cloudStatus}
-        onGoogleSignIn={handleGoogleSignIn}
-        onOpenCloudModal={() => setIsTeamCloudModalOpen(true)}
+        sheetStatus={sheetStatus}
+        spreadsheetTitle={spreadsheetTitle}
+        onOpenSheetsModal={() => setIsSheetsModalOpen(true)}
+        onRefreshSheet={() => {
+          if (webAppUrl) {
+            refreshFromGoogleSheet(webAppUrl, false).catch(() => {});
+          }
+        }}
       />
 
       {/* Main Container */}
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
-        {/* Cloud Sync / Authorization Banners */}
-        {cloudError && (
+        {/* Google Sheets Sync / Error Banners */}
+        {sheetError && (
           <div className="mb-4 p-3 rounded-xl bg-pink-50 border border-pink-200 flex items-center justify-between gap-3 text-xs text-pink-800">
             <div className="flex items-center gap-2">
               <AlertCircle className="w-4 h-4 text-pink-600 shrink-0" />
-              <span className="font-semibold">{cloudError}</span>
+              <span className="font-semibold">{sheetError}</span>
             </div>
             <button
-              onClick={() => setCloudError(null)}
+              onClick={() => setSheetError(null)}
               className="text-pink-600 hover:text-pink-900 p-1 cursor-pointer"
             >
               <X className="w-4 h-4" />
@@ -875,61 +862,52 @@ export default function App() {
           </div>
         )}
 
-        {authReady && cloudStatus === 'local' && (
-          <div className="mb-5 p-3.5 rounded-2xl bg-orange-50/90 border border-orange-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        {!webAppUrl && (
+          <div className="mb-5 p-3.5 rounded-2xl bg-emerald-50/80 border border-emerald-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-start sm:items-center gap-3">
-              <div className="w-9 h-9 rounded-xl bg-white border border-orange-200 flex items-center justify-center text-orange-600 shrink-0 shadow-xs">
-                <Cloud className="w-4 h-4" />
+              <div className="w-9 h-9 rounded-xl bg-white border border-emerald-200 flex items-center justify-center text-emerald-700 shrink-0 shadow-xs">
+                <FileSpreadsheet className="w-4 h-4" />
               </div>
               <div>
                 <p className="text-xs font-black text-black">
-                  Local Preview Only — Sign in with Google to Save &amp; Sync Across Devices
+                  Connect Your Google Sheet (No Google Login Required)
                 </p>
                 <p className="text-[11px] font-medium text-zinc-700">
-                  Changes made before signing in are stored only in this browser. Sign in with Google ({BOOTSTRAP_ADMIN_EMAIL} or an authorized email) to save permanently to Firestore and see live updates on every device.
-                </p>
-              </div>
-            </div>
-            <div className="flex items-center gap-2 shrink-0">
-              <button
-                id="banner-connect-firebase-btn"
-                onClick={handleGoogleSignIn}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold text-white bg-gradient-to-r from-orange-500 to-pink-600 hover:from-orange-600 hover:to-pink-700 rounded-xl shadow-xs transition-all cursor-pointer"
-              >
-                <Cloud className="w-3.5 h-3.5" />
-                <span>Sign in with Google</span>
-              </button>
-              <button
-                id="banner-share-help-btn"
-                onClick={() => setIsTeamCloudModalOpen(true)}
-                className="inline-flex items-center gap-1 px-3 py-2 text-xs font-bold text-zinc-700 bg-white hover:bg-zinc-100 border border-zinc-300 rounded-xl transition-colors cursor-pointer"
-              >
-                <Share2 className="w-3.5 h-3.5" />
-                <span>Steps</span>
-              </button>
-            </div>
-          </div>
-        )}
-
-        {authReady && cloudStatus === 'unauthorized' && firebaseUser && (
-          <div className="mb-5 p-4 rounded-2xl bg-pink-50 border border-pink-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex items-start gap-3">
-              <AlertCircle className="w-5 h-5 text-pink-600 shrink-0 mt-0.5" />
-              <div>
-                <h3 className="text-xs font-black text-black">
-                  Workspace Access Needed ({firebaseUser.email})
-                </h3>
-                <p className="text-[11px] font-medium text-pink-800 mt-0.5">
-                  Ask the workspace owner (<span className="font-bold">{BOOTSTRAP_ADMIN_EMAIL}</span>) to open{' '}
-                  <span className="font-bold">Live Cloud Sync</span> and add <span className="font-bold">{firebaseUser.email}</span> to Authorized Team Members.
+                  Deploy your Google Sheet&apos;s Apps Script as a Web App and paste its URL so edits &amp; your preset passcode sync live across all devices.
                 </p>
               </div>
             </div>
             <button
-              onClick={() => setIsTeamCloudModalOpen(true)}
-              className="px-3.5 py-2 text-xs font-bold text-pink-800 bg-white hover:bg-pink-100 border border-pink-300 rounded-xl transition-colors cursor-pointer shrink-0"
+              id="banner-apps-script-btn"
+              type="button"
+              onClick={() => setIsSheetsModalOpen(true)}
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl shadow-xs transition-colors cursor-pointer shrink-0"
             >
-              Account / Sign Out
+              <Code2 className="w-3.5 h-3.5" />
+              <span>Connect Sheet / Next Step</span>
+            </button>
+          </div>
+        )}
+
+        {webAppUrl && sheetStatus === 'needs_setup' && (
+          <div className="mb-5 p-3.5 rounded-2xl bg-amber-50 border border-amber-300 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-start sm:items-center gap-3">
+              <AlertCircle className="w-5 h-5 text-amber-600 shrink-0" />
+              <div>
+                <p className="text-xs font-black text-black">
+                  Google Sheet &quot;{spreadsheetTitle || 'Connected Sheet'}&quot; Is Missing Tables
+                </p>
+                <p className="text-[11px] font-medium text-zinc-700">
+                  Missing tabs: <span className="font-mono font-bold">{missingTabs.join(', ')}</span>. Click to create &amp; seed all preset data.
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setIsSheetsModalOpen(true)}
+              className="px-4 py-2 text-xs font-bold text-white bg-orange-600 hover:bg-orange-700 rounded-xl shadow-xs transition-colors cursor-pointer shrink-0"
+            >
+              Fix Missing Tabs
             </button>
           </div>
         )}
@@ -1241,6 +1219,8 @@ export default function App() {
         isOpen={isChangePasswordModalOpen}
         onClose={() => setIsChangePasswordModalOpen(false)}
         currentPassword={adminPassword}
+        expectedUsername={adminUsername}
+        isSheetConnected={isSheetWriteReady}
         onChangePassword={handleChangePassword}
       />
 
@@ -1250,18 +1230,26 @@ export default function App() {
         onConfirm={deleteModalConfig.onConfirm}
         title={deleteModalConfig.title}
         description={deleteModalConfig.description}
+        sheetImpactNote={deleteModalConfig.sheetImpactNote}
       />
 
-      <TeamCloudModal
-        isOpen={isTeamCloudModalOpen}
-        onClose={() => setIsTeamCloudModalOpen(false)}
-        firebaseUser={firebaseUser}
-        cloudStatus={cloudStatus}
-        workspaceMeta={workspaceMeta}
-        onGoogleSignIn={handleGoogleSignIn}
-        onGoogleSignOut={handleGoogleSignOut}
-        onUpdateMemberEmails={handleUpdateMemberEmails}
-        onPushCurrentStateToCloud={handlePushCurrentStateToCloud}
+      <GoogleSheetsModal
+        isOpen={isSheetsModalOpen}
+        onClose={() => setIsSheetsModalOpen(false)}
+        webAppUrl={webAppUrl}
+        spreadsheetTitle={spreadsheetTitle}
+        spreadsheetUrl={spreadsheetUrl}
+        missingTabs={missingTabs}
+        sheetStatus={sheetStatus}
+        lastSyncedAt={lastSyncedAt}
+        onConnectWebAppUrl={handleConnectWebAppUrl}
+        onDisconnectSheet={handleDisconnectSheet}
+        onRefreshFromSheet={async () => {
+          if (webAppUrl) {
+            await refreshFromGoogleSheet(webAppUrl, false);
+          }
+        }}
+        onPushCurrentDataToSheet={handlePushCurrentDataToSheet}
       />
     </div>
   );

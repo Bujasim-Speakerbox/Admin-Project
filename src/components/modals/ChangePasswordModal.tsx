@@ -1,36 +1,77 @@
 import React, { useState } from 'react';
-import { KeyRound, X, AlertCircle, CheckCircle2, Lock, Eye, EyeOff } from 'lucide-react';
+import {
+  KeyRound,
+  X,
+  AlertCircle,
+  CheckCircle2,
+  Lock,
+  Eye,
+  EyeOff,
+  UserCheck,
+  Loader2,
+} from 'lucide-react';
+import { DEFAULT_ADMIN_USERNAME } from '../../utils/appsScriptTemplate';
 
 interface ChangePasswordModalProps {
   isOpen: boolean;
   onClose: () => void;
   currentPassword: string;
-  onChangePassword: (newPassword: string) => void;
+  expectedUsername?: string;
+  isSheetConnected?: boolean;
+  onChangePassword: (newPassword: string) => Promise<void> | void;
 }
 
 export function ChangePasswordModal({
   isOpen,
   onClose,
   currentPassword,
+  expectedUsername = DEFAULT_ADMIN_USERNAME,
+  isSheetConnected = false,
   onChangePassword,
 }: ChangePasswordModalProps) {
+  const [username, setUsername] = useState('');
   const [oldPassword, setOldPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [error, setError] = useState('');
   const [success, setSuccess] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
   const [showOldPass, setShowOldPass] = useState(false);
   const [showNewPass, setShowNewPass] = useState(false);
 
   if (!isOpen) return null;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const isUsernameValid = (entered: string) => {
+    const clean = entered.trim().toLowerCase();
+    const configured = (expectedUsername || DEFAULT_ADMIN_USERNAME).trim().toLowerCase();
+    if (clean === configured) return true;
+    if (configured === 'bujasim@speakerbox' && clean === 'bujasim@speakerbox.in') {
+      return true;
+    }
+    return false;
+  };
+
+  const resetForm = () => {
+    setUsername('');
+    setOldPassword('');
+    setNewPassword('');
+    setConfirmPassword('');
+    setError('');
+    setSuccess(false);
+    setIsSaving(false);
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
 
-    // Validation
+    if (!isUsernameValid(username)) {
+      setError(`Invalid admin username. Enter "${expectedUsername}" to verify ownership.`);
+      return;
+    }
+
     if (oldPassword !== currentPassword) {
-      setError('Current passcode does not match. Please enter your existing passcode.');
+      setError('Old passcode does not match your current passcode.');
       return;
     }
 
@@ -49,24 +90,28 @@ export function ChangePasswordModal({
       return;
     }
 
-    // Success
-    onChangePassword(newPassword);
-    setSuccess(true);
-    setTimeout(() => {
-      setSuccess(false);
-      setOldPassword('');
-      setNewPassword('');
-      setConfirmPassword('');
-      onClose();
-    }, 1500);
+    setIsSaving(true);
+    try {
+      await onChangePassword(newPassword);
+      setSuccess(true);
+      setTimeout(() => {
+        resetForm();
+        onClose();
+      }, 1500);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Failed to update passcode in Google Sheet.'
+      );
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   const handleClose = () => {
-    setError('');
-    setSuccess(false);
-    setOldPassword('');
-    setNewPassword('');
-    setConfirmPassword('');
+    if (isSaving) return;
+    resetForm();
     onClose();
   };
 
@@ -81,13 +126,17 @@ export function ChangePasswordModal({
             </div>
             <div>
               <h3 className="text-base font-bold text-black">Change Admin Passcode</h3>
-              <p className="text-[11px] text-zinc-500">Update security passcode for locked sections</p>
+              <p className="text-[11px] text-zinc-500">
+                Verify username &amp; old passcode{isSheetConnected ? ' (syncs to Sheet)' : ''}
+              </p>
             </div>
           </div>
           <button
             id="close-change-password-modal-btn"
+            type="button"
+            disabled={isSaving}
             onClick={handleClose}
-            className="text-zinc-500 hover:text-black p-1 rounded-lg hover:bg-zinc-200 transition-colors cursor-pointer"
+            className="text-zinc-500 hover:text-black p-1 rounded-lg hover:bg-zinc-200 transition-colors cursor-pointer disabled:opacity-50"
           >
             <X className="w-5 h-5" />
           </button>
@@ -100,19 +149,44 @@ export function ChangePasswordModal({
               <div className="w-12 h-12 bg-emerald-50 text-emerald-600 rounded-full flex items-center justify-center mx-auto border border-emerald-200">
                 <CheckCircle2 className="w-6 h-6" />
               </div>
-              <h4 className="text-base font-bold text-black">Passcode Changed!</h4>
+              <h4 className="text-base font-bold text-black">Passcode Updated!</h4>
               <p className="text-xs text-zinc-600">
-                Your new admin passcode has been saved securely in your browser.
+                {isSheetConnected
+                  ? 'Your new admin passcode has been saved to the Settings tab in Google Sheets.'
+                  : 'Your new admin passcode has been saved in this browser.'}
               </p>
             </div>
           ) : (
             <>
-              {/* Current Password Field */}
+              {/* Username Verification Field */}
+              <div>
+                <label className="block text-xs font-bold text-black uppercase tracking-wider mb-1.5">
+                  Admin Username *
+                </label>
+                <div className="relative">
+                  <input
+                    id="admin-username-input"
+                    type="text"
+                    required
+                    autoFocus
+                    value={username}
+                    onChange={(e) => {
+                      setUsername(e.target.value);
+                      setError('');
+                    }}
+                    placeholder={expectedUsername}
+                    className="w-full pl-9 pr-4 py-2.5 text-sm bg-white border border-zinc-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500 text-black placeholder-zinc-400 font-semibold"
+                  />
+                  <UserCheck className="w-4 h-4 text-zinc-400 absolute left-3 top-3" />
+                </div>
+              </div>
+
+              {/* Old Password Field */}
               <div>
                 <label className="block text-xs font-bold text-black uppercase tracking-wider mb-1.5 flex items-center justify-between">
-                  <span>Current Passcode *</span>
+                  <span>Old Passcode *</span>
                   {currentPassword === '12345' && (
-                    <span className="text-[10px] text-orange-600 font-bold">Default: 12345</span>
+                    <span className="text-[10px] text-orange-600 font-bold">Preset: 12345</span>
                   )}
                 </label>
                 <div className="relative">
@@ -120,13 +194,12 @@ export function ChangePasswordModal({
                     id="current-password-input"
                     type={showOldPass ? 'text' : 'password'}
                     required
-                    autoFocus
                     value={oldPassword}
                     onChange={(e) => {
                       setOldPassword(e.target.value);
                       setError('');
                     }}
-                    placeholder="Enter current passcode..."
+                    placeholder="Enter old passcode..."
                     className="w-full pl-9 pr-9 py-2.5 text-sm bg-white border border-zinc-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500 text-black placeholder-zinc-400 font-semibold"
                   />
                   <Lock className="w-4 h-4 text-zinc-400 absolute left-3 top-3" />
@@ -204,18 +277,24 @@ export function ChangePasswordModal({
                 <button
                   id="cancel-change-password-btn"
                   type="button"
+                  disabled={isSaving}
                   onClick={handleClose}
-                  className="px-4 py-2 text-xs font-semibold text-zinc-700 hover:text-black bg-zinc-100 hover:bg-zinc-200 rounded-lg transition-colors cursor-pointer border border-zinc-300"
+                  className="px-4 py-2 text-xs font-semibold text-zinc-700 hover:text-black bg-zinc-100 hover:bg-zinc-200 rounded-lg transition-colors cursor-pointer border border-zinc-300 disabled:opacity-50"
                 >
                   Cancel
                 </button>
                 <button
                   id="save-new-password-btn"
                   type="submit"
-                  className="px-5 py-2 text-xs font-bold text-white bg-gradient-to-r from-orange-500 to-orange-600 hover:from-orange-600 hover:to-orange-700 rounded-lg shadow-sm transition-all cursor-pointer flex items-center gap-1.5"
+                  disabled={isSaving}
+                  className="px-5 py-2 text-xs font-bold text-white bg-gradient-to-r from-orange-500 to-orange-600 hover:from-orange-600 hover:to-orange-700 rounded-lg shadow-sm transition-all cursor-pointer flex items-center gap-1.5 disabled:opacity-60"
                 >
-                  <CheckCircle2 className="w-4 h-4" />
-                  <span>Update Passcode</span>
+                  {isSaving ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <CheckCircle2 className="w-4 h-4" />
+                  )}
+                  <span>{isSaving ? 'Saving...' : 'Update Passcode'}</span>
                 </button>
               </div>
             </>

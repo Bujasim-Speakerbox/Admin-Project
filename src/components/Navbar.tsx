@@ -16,12 +16,13 @@ import {
   UserCheck,
   Smartphone,
   KeyRound,
-  Cloud,
+  FileSpreadsheet,
+  RefreshCw,
   Loader2,
   AlertCircle
 } from 'lucide-react';
-import { User } from 'firebase/auth';
 import { ActiveTab } from '../types';
+import { SheetConnectionStatus } from './modals/GoogleSheetsModal';
 
 interface NavbarProps {
   activeTab: ActiveTab;
@@ -37,10 +38,10 @@ interface NavbarProps {
   onOpenAddDevice?: () => void;
   onResetData: () => void;
   onOpenChangePassword?: () => void;
-  firebaseUser: User | null;
-  cloudStatus: 'local' | 'connecting' | 'synced' | 'unauthorized';
-  onGoogleSignIn: () => void;
-  onOpenCloudModal: () => void;
+  sheetStatus: SheetConnectionStatus;
+  spreadsheetTitle: string;
+  onOpenSheetsModal: () => void;
+  onRefreshSheet: () => void;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
@@ -57,10 +58,10 @@ export const Navbar: React.FC<NavbarProps> = ({
   onOpenAddDevice,
   onResetData,
   onOpenChangePassword,
-  firebaseUser,
-  cloudStatus,
-  onGoogleSignIn,
-  onOpenCloudModal,
+  sheetStatus,
+  spreadsheetTitle,
+  onOpenSheetsModal,
+  onRefreshSheet,
 }) => {
   return (
     <header id="main-navbar" className="bg-white/95 backdrop-blur-md border-b border-zinc-200 sticky top-0 z-30 shadow-xs">
@@ -120,45 +121,60 @@ export const Navbar: React.FC<NavbarProps> = ({
 
           {/* Action & Auth Buttons */}
           <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
-            {/* Firebase Cloud Sync Control */}
-            {!firebaseUser ? (
+            {/* Google Sheets Sync Control (No Google Login Required) */}
+            {sheetStatus === 'connected' ? (
+              <div className="flex items-center gap-1.5">
+                <button
+                  id="sheets-synced-nav-btn"
+                  type="button"
+                  onClick={onOpenSheetsModal}
+                  title={`Connected to Google Sheet: ${spreadsheetTitle || 'Spreadsheet'}`}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 rounded-xl transition-colors cursor-pointer max-w-[190px]"
+                >
+                  <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                  <span className="truncate">{spreadsheetTitle || 'Sheet Synced'}</span>
+                </button>
+                <button
+                  id="quick-refresh-sheet-btn"
+                  type="button"
+                  onClick={onRefreshSheet}
+                  title="Refresh latest data from Google Sheet"
+                  className="p-2 text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-xl transition-colors cursor-pointer"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            ) : sheetStatus === 'loading' ? (
               <button
-                id="connect-firebase-nav-btn"
-                onClick={onGoogleSignIn}
-                title="Not synced to Firestore yet — sign in with Google to save and sync live across devices"
-                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold text-orange-800 bg-orange-50 hover:bg-orange-100 border border-orange-300 rounded-xl transition-colors cursor-pointer"
-              >
-                <Cloud className="w-3.5 h-3.5 text-orange-600" />
-                <span>Sign in to Sync</span>
-              </button>
-            ) : cloudStatus === 'synced' ? (
-              <button
-                id="cloud-synced-nav-btn"
-                onClick={onOpenCloudModal}
-                title="Live Firebase Sync active — click to share link or manage team access"
-                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 rounded-xl transition-colors cursor-pointer"
-              >
-                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                <span>Live Cloud Sync</span>
-              </button>
-            ) : cloudStatus === 'connecting' ? (
-              <button
-                id="cloud-connecting-nav-btn"
-                onClick={onOpenCloudModal}
+                id="sheets-loading-nav-btn"
+                type="button"
+                onClick={onOpenSheetsModal}
                 className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold text-orange-700 bg-orange-50 border border-orange-200 rounded-xl cursor-pointer"
               >
                 <Loader2 className="w-3.5 h-3.5 animate-spin text-orange-600" />
-                <span>Syncing...</span>
+                <span>Syncing Sheet...</span>
+              </button>
+            ) : sheetStatus === 'needs_setup' ? (
+              <button
+                id="sheets-setup-nav-btn"
+                type="button"
+                onClick={onOpenSheetsModal}
+                title="Connected Sheet needs tables initialized"
+                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold text-amber-800 bg-amber-50 hover:bg-amber-100 border border-amber-300 rounded-xl transition-colors cursor-pointer"
+              >
+                <AlertCircle className="w-3.5 h-3.5 text-amber-600" />
+                <span>Setup Sheet Tables</span>
               </button>
             ) : (
               <button
-                id="cloud-unauthorized-nav-btn"
-                onClick={onOpenCloudModal}
-                title="Signed-in email needs workspace authorization"
-                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold text-pink-700 bg-pink-50 hover:bg-pink-100 border border-pink-200 rounded-xl transition-colors cursor-pointer"
+                id="connect-sheets-nav-btn"
+                type="button"
+                onClick={onOpenSheetsModal}
+                title="Connect your Google Sheet Web App URL (no Google login required)"
+                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 rounded-xl transition-colors cursor-pointer"
               >
-                <AlertCircle className="w-3.5 h-3.5 text-pink-600" />
-                <span>Access Pending</span>
+                <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600" />
+                <span>Connect Google Sheet</span>
               </button>
             )}
 
