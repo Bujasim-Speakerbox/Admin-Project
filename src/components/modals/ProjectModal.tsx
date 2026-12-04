@@ -33,7 +33,7 @@ export const ProjectModal: React.FC<ProjectModalProps> = ({
   const [name, setName] = useState('');
   const [adminId, setAdminId] = useState('');
   const [status, setStatus] = useState<ProjectStatus>('Active');
-  const [priority, setPriority] = useState<ProjectPriority>('Medium');
+  const [priority, setPriority] = useState<ProjectPriority>('Execution');
   const [category, setCategory] = useState('');
   const [projectType, setProjectType] = useState<ProjectType>('social_media');
   const [billingCycle, setBillingCycle] = useState<BillingCycle>('1 to 30 or 31');
@@ -42,10 +42,29 @@ export const ProjectModal: React.FC<ProjectModalProps> = ({
 
   useEffect(() => {
     if (initialProject) {
+      const validPartnerships: ProjectPriority[] = [
+        'Execution',
+        'Content',
+        'Strategic',
+        'Leadership',
+      ];
+      const rawVal = String(initialProject.priority || '');
+      const normalizedPartnership: ProjectPriority = validPartnerships.includes(
+        rawVal as ProjectPriority
+      )
+        ? (rawVal as ProjectPriority)
+        : rawVal === 'Leadership Partnership' || rawVal === 'High'
+        ? 'Leadership'
+        : rawVal === 'Strategic Partnership' || rawVal === 'Medium'
+        ? 'Strategic'
+        : rawVal === 'Content Partnership'
+        ? 'Content'
+        : 'Execution';
+
       setName(initialProject.name);
       setAdminId(initialProject.adminId);
       setStatus(initialProject.status);
-      setPriority(initialProject.priority);
+      setPriority(normalizedPartnership);
       setCategory(initialProject.category || '');
       setProjectType(initialProject.projectType || 'social_media');
       setBillingCycle(initialProject.billingCycle || '1 to 30 or 31');
@@ -56,7 +75,7 @@ export const ProjectModal: React.FC<ProjectModalProps> = ({
       setName('');
       setAdminId(defaultAdminId || (admins[0] ? admins[0].id : ''));
       setStatus('Active');
-      setPriority('Medium');
+      setPriority('Execution');
       setCategory('');
       setProjectType(defaultProjectType);
       setBillingCycle('1 to 30 or 31');
@@ -226,7 +245,7 @@ export const ProjectModal: React.FC<ProjectModalProps> = ({
 
             <div>
               <label className="block text-xs font-bold text-black uppercase tracking-wider mb-1">
-                Priority
+                Partnership Level
               </label>
               <select
                 id="project-priority-select"
@@ -234,9 +253,10 @@ export const ProjectModal: React.FC<ProjectModalProps> = ({
                 onChange={(e) => setPriority(e.target.value as ProjectPriority)}
                 className="w-full px-3 py-2 text-sm bg-white border border-zinc-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500 text-black font-semibold cursor-pointer"
               >
-                <option value="High">High Priority</option>
-                <option value="Medium">Medium Priority</option>
-                <option value="Low">Low Priority</option>
+                <option value="Execution">Execution</option>
+                <option value="Content">Content</option>
+                <option value="Strategic">Strategic</option>
+                <option value="Leadership">Leadership</option>
               </select>
             </div>
           </div>

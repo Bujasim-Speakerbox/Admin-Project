@@ -125,10 +125,10 @@ export const DeviceAllocationView: React.FC<DeviceAllocationViewProps> = ({
   return (
     <div id="device-allocation-page" className="space-y-6">
       {/* Top Banner & Header */}
-      <div className="bg-white border border-zinc-200 rounded-2xl p-4 sm:p-6 shadow-sm">
+      <div className="bg-white border border-zinc-200 rounded-2xl p-4 sm:p-6 shadow-xs">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-orange-500 to-pink-600 flex items-center justify-center text-white shadow-sm">
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-orange-500 to-pink-600 flex items-center justify-center text-white shadow-xs shrink-0">
               <Smartphone className="w-5 h-5" />
             </div>
             <div>
@@ -145,7 +145,7 @@ export const DeviceAllocationView: React.FC<DeviceAllocationViewProps> = ({
               onClick={() => {
                 onRequireAdminAuth(() => onOpenAddDevice());
               }}
-              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-white bg-gradient-to-r from-orange-500 to-orange-600 hover:from-orange-600 hover:to-orange-700 rounded-xl shadow-sm transition-all cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-white bg-gradient-to-r from-orange-500 to-orange-600 hover:from-orange-600 hover:to-orange-700 rounded-xl shadow-xs transition-all cursor-pointer"
             >
               <Plus className="w-4 h-4" />
               <span>Allocate Device</span>
@@ -161,8 +161,8 @@ export const DeviceAllocationView: React.FC<DeviceAllocationViewProps> = ({
               <Smartphone className="w-3.5 h-3.5 text-orange-500" />
             </div>
             <div className="flex items-baseline gap-2 mt-1">
-              <span className="text-xl font-black text-black">{stats.total}</span>
-              <span className="text-[10px] text-zinc-500 font-semibold">allocated units</span>
+              <span className="text-xl font-black text-black tabular-nums">{stats.total}</span>
+              <span className="text-[11px] text-zinc-500 font-semibold">units allocated</span>
             </div>
           </div>
 
@@ -172,18 +172,18 @@ export const DeviceAllocationView: React.FC<DeviceAllocationViewProps> = ({
               <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
             </div>
             <div className="flex items-baseline gap-2 mt-1">
-              <span className="text-xl font-black text-emerald-700">{stats.active}</span>
-              <span className="text-[10px] text-emerald-800 font-semibold">in service</span>
+              <span className="text-xl font-black text-emerald-700 tabular-nums">{stats.active}</span>
+              <span className="text-[11px] text-emerald-800 font-semibold">in service</span>
             </div>
           </div>
 
           <div className="bg-zinc-50 border border-zinc-200 rounded-xl p-3">
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-bold text-zinc-500 uppercase tracking-wider">Smartphones / Laptops</span>
+              <span className="text-[11px] font-bold text-zinc-500 uppercase tracking-wider">Phones / Laptops</span>
               <Laptop className="w-3.5 h-3.5 text-orange-500" />
             </div>
-            <p className="text-xl font-black text-black mt-1">
-              {stats.smartphones} <span className="text-xs text-zinc-400 font-normal">/</span> {stats.tabletsOrLaptops}
+            <p className="text-xl font-black text-black mt-1 tabular-nums">
+              {stats.smartphones} <span className="text-sm text-zinc-400 font-normal">/</span> {stats.tabletsOrLaptops}
             </p>
           </div>
 
@@ -193,8 +193,8 @@ export const DeviceAllocationView: React.FC<DeviceAllocationViewProps> = ({
               <User className="w-3.5 h-3.5 text-amber-600" />
             </div>
             <div className="flex items-baseline gap-2 mt-1">
-              <span className="text-xl font-black text-amber-700">{stats.assignedAdminsCount}</span>
-              <span className="text-[10px] text-amber-800 font-semibold">of {admins.length} admins</span>
+              <span className="text-xl font-black text-amber-700 tabular-nums">{stats.assignedAdminsCount}</span>
+              <span className="text-[11px] text-amber-800 font-semibold">of {admins.length} admins</span>
             </div>
           </div>
         </div>
@@ -211,7 +211,7 @@ export const DeviceAllocationView: React.FC<DeviceAllocationViewProps> = ({
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search by Admin Name, Device Name, or SIM Number..."
-            className="w-full pl-9 pr-4 py-2 text-xs bg-white border border-zinc-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500 text-black placeholder-zinc-400 font-medium shadow-xs"
+            className="w-full pl-9 pr-4 py-2 text-xs bg-white border border-zinc-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500 text-black placeholder-zinc-400 font-medium shadow-2xs"
           />
           {searchQuery && (
             <button
@@ -224,13 +224,13 @@ export const DeviceAllocationView: React.FC<DeviceAllocationViewProps> = ({
         </div>
 
         {/* Filters */}
-        <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
+        <div className="flex items-center gap-2.5 flex-wrap sm:flex-nowrap">
           {/* Admin Filter */}
           <select
             id="filter-device-admin"
             value={selectedAdminId}
             onChange={(e) => setSelectedAdminId(e.target.value)}
-            className="text-xs bg-white border border-zinc-300 rounded-xl px-3 py-2 text-black font-semibold focus:outline-none focus:ring-2 focus:ring-orange-500 shadow-xs cursor-pointer"
+            className="text-xs bg-white border border-zinc-300 rounded-xl px-3 py-2 text-black font-semibold focus:outline-none focus:ring-2 focus:ring-orange-500 shadow-2xs cursor-pointer"
           >
             <option value="all">All Admins</option>
             {admins.map((admin) => (
@@ -245,7 +245,7 @@ export const DeviceAllocationView: React.FC<DeviceAllocationViewProps> = ({
             id="filter-device-status"
             value={selectedStatus}
             onChange={(e) => setSelectedStatus(e.target.value)}
-            className="text-xs bg-white border border-zinc-300 rounded-xl px-3 py-2 text-black font-semibold focus:outline-none focus:ring-2 focus:ring-orange-500 shadow-xs cursor-pointer"
+            className="text-xs bg-white border border-zinc-300 rounded-xl px-3 py-2 text-black font-semibold focus:outline-none focus:ring-2 focus:ring-orange-500 shadow-2xs cursor-pointer"
           >
             <option value="all">All Status</option>
             <option value="Active">Active</option>
@@ -255,7 +255,7 @@ export const DeviceAllocationView: React.FC<DeviceAllocationViewProps> = ({
           </select>
 
           {/* View Mode Toggle */}
-          <div className="flex items-center bg-zinc-100 border border-zinc-200 rounded-xl p-1 shadow-xs">
+          <div className="flex items-center bg-zinc-100 border border-zinc-200 rounded-xl p-1 shadow-2xs">
             <button
               id="view-mode-cards"
               onClick={() => setViewMode('cards')}
@@ -266,7 +266,7 @@ export const DeviceAllocationView: React.FC<DeviceAllocationViewProps> = ({
                   : 'text-zinc-600 hover:text-black'
               }`}
             >
-              <LayoutGrid className="w-3.5 h-3.5" />
+              <LayoutGrid className="w-4 h-4" />
             </button>
             <button
               id="view-mode-table"
@@ -278,7 +278,7 @@ export const DeviceAllocationView: React.FC<DeviceAllocationViewProps> = ({
                   : 'text-zinc-600 hover:text-black'
               }`}
             >
-              <TableIcon className="w-3.5 h-3.5" />
+              <TableIcon className="w-4 h-4" />
             </button>
           </div>
         </div>
@@ -286,8 +286,8 @@ export const DeviceAllocationView: React.FC<DeviceAllocationViewProps> = ({
 
       {/* Main Content Display */}
       {filteredDevices.length === 0 ? (
-        <div className="bg-white border border-zinc-200 rounded-2xl p-12 text-center shadow-sm">
-          <div className="w-12 h-12 rounded-xl bg-orange-50 text-orange-600 flex items-center justify-center mx-auto mb-3">
+        <div className="bg-white border border-zinc-200 rounded-2xl p-12 text-center shadow-xs">
+          <div className="w-12 h-12 rounded-2xl bg-orange-50 text-orange-600 flex items-center justify-center mx-auto mb-3">
             <Smartphone className="w-6 h-6" />
           </div>
           <h3 className="text-base font-bold text-black">No device allocations found</h3>
@@ -300,7 +300,7 @@ export const DeviceAllocationView: React.FC<DeviceAllocationViewProps> = ({
             onClick={() => {
               onRequireAdminAuth(() => onOpenAddDevice(selectedAdminId !== 'all' ? selectedAdminId : undefined));
             }}
-            className="mt-4 inline-flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-orange-500 to-orange-600 hover:from-orange-600 hover:to-orange-700 text-white rounded-xl text-xs font-bold transition-all shadow-sm cursor-pointer"
+            className="mt-4 inline-flex items-center gap-1.5 px-4 py-2 bg-gradient-to-r from-orange-500 to-orange-600 hover:from-orange-600 hover:to-orange-700 text-white rounded-xl text-xs font-bold transition-all shadow-xs cursor-pointer"
           >
             <Plus className="w-4 h-4" />
             <span>Allocate New Device</span>
@@ -317,98 +317,121 @@ export const DeviceAllocationView: React.FC<DeviceAllocationViewProps> = ({
               <div
                 key={device.id}
                 id={`device-card-${device.id}`}
-                className="bg-white border border-zinc-200 hover:border-orange-300 rounded-2xl p-5 shadow-sm hover:shadow-md transition-all flex flex-col justify-between"
+                className="bg-white border border-zinc-200 hover:border-orange-300 rounded-2xl p-5 shadow-2xs hover:shadow-md transition-all flex flex-col justify-between"
               >
                 <div>
-                  {/* Card Header: Device Category & Status */}
-                  <div className="flex items-center justify-between gap-2 mb-3">
-                    <div className="flex items-center gap-2">
-                      <div className="w-8 h-8 rounded-lg bg-orange-50 border border-orange-200 flex items-center justify-center">
+                  {/* Card Header: Status and Device Icon */}
+                  <div className="flex items-start justify-between gap-2 pb-3 border-b border-zinc-100">
+                    <div className="flex items-center gap-2.5">
+                      <div className="w-9 h-9 rounded-xl bg-orange-50 border border-orange-200 flex items-center justify-center">
                         {getDeviceIcon(device.deviceType)}
                       </div>
-                      <span className="text-[10px] font-bold text-zinc-600 uppercase tracking-wider">
-                        {device.deviceType || 'Smartphone'}
-                      </span>
-                    </div>
-
-                    <span
-                      className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
-                        device.status === 'Active'
-                          ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
-                          : device.status === 'Spare'
-                          ? 'bg-amber-50 text-amber-800 border border-amber-200'
-                          : 'bg-pink-50 text-pink-800 border border-pink-200'
-                      }`}
-                    >
-                      {device.status}
-                    </span>
-                  </div>
-
-                  {/* REQUIRED FIELD 1: DEVICE NAME */}
-                  <div className="mb-3">
-                    <span className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider block mb-0.5">
-                      Device Name
-                    </span>
-                    <h3 className="text-base font-black text-black tracking-tight leading-snug">
-                      {device.deviceName}
-                    </h3>
-                    {device.imeiOrSerial && (
-                      <p className="text-[11px] text-zinc-500 font-mono mt-0.5 truncate">
-                        {device.imeiOrSerial}
-                      </p>
-                    )}
-                  </div>
-
-                  {/* REQUIRED FIELD 2: SIM NUMBER */}
-                  <div className="p-3 bg-zinc-50 border border-zinc-200 rounded-xl mb-3">
-                    <div className="flex items-center justify-between mb-1">
-                      <span className="text-[10px] font-bold text-orange-600 uppercase tracking-wider flex items-center gap-1">
-                        <Hash className="w-3 h-3" />
-                        <span>SIM Number</span>
-                      </span>
-                      {device.carrier && (
-                        <span className="text-[10px] text-zinc-500 font-semibold">
-                          {device.carrier}
+                      <div>
+                        <span className="text-[11px] font-bold text-zinc-500 uppercase tracking-wider block">
+                          {device.deviceType || 'Smartphone'}
                         </span>
-                      )}
+                        <span
+                          className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider mt-0.5 ${
+                            device.status === 'Active'
+                              ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                              : device.status === 'Spare'
+                              ? 'bg-amber-50 text-amber-800 border border-amber-200'
+                              : 'bg-pink-50 text-pink-800 border border-pink-200'
+                          }`}
+                        >
+                          {device.status}
+                        </span>
+                      </div>
                     </div>
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-sm font-bold text-black font-mono tracking-wide">
-                        {device.simNumber}
-                      </span>
+
+                    <div className="flex items-center gap-1">
                       <button
-                        onClick={() => handleCopySim(device.simNumber, device.id)}
-                        title="Copy SIM Number"
-                        className="p-1 rounded-md text-zinc-500 hover:text-black hover:bg-zinc-200 transition-colors"
+                        id={`edit-device-${device.id}`}
+                        onClick={() => {
+                          onRequireAdminAuth(() => onEditDevice(device));
+                        }}
+                        title="Edit Allocation"
+                        className="p-1.5 text-zinc-500 hover:text-orange-600 hover:bg-orange-50 rounded-lg transition-colors cursor-pointer"
                       >
-                        {isCopied ? (
-                          <Check className="w-3.5 h-3.5 text-emerald-600" />
-                        ) : (
-                          <Copy className="w-3.5 h-3.5" />
-                        )}
+                        <Edit2 className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        id={`delete-device-${device.id}`}
+                        onClick={() => {
+                          onRequireAdminAuth(() => onDeleteDevice(device.id));
+                        }}
+                        title="Delete Allocation"
+                        className="p-1.5 text-zinc-500 hover:text-pink-600 hover:bg-pink-50 rounded-lg transition-colors cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
                       </button>
                     </div>
                   </div>
 
-                  {/* Notes / Accessories if present */}
+                  {/* Primary Info: Device Name */}
+                  <div className="mt-4">
+                    <label className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider block">
+                      Device Name
+                    </label>
+                    <h3 className="text-base font-black text-black tracking-tight mt-0.5">
+                      {device.deviceName}
+                    </h3>
+                    {device.imeiOrSerial && (
+                      <p className="text-[11px] text-zinc-500 font-mono mt-0.5">
+                        SN / IMEI: {device.imeiOrSerial}
+                      </p>
+                    )}
+                  </div>
+
+                  {/* SIM Number Box */}
+                  <div className="p-3 bg-zinc-50 border border-zinc-200 rounded-xl mt-3 flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <span className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider flex items-center gap-1">
+                        <Hash className="w-3 h-3 text-orange-600" />
+                        Allocated SIM Number
+                      </span>
+                      <p className="text-sm font-bold text-black font-mono mt-0.5 truncate">
+                        {device.simNumber}
+                      </p>
+                      {device.carrier && (
+                        <p className="text-[11px] text-zinc-500 mt-0.5 font-medium">
+                          Carrier: {device.carrier}
+                        </p>
+                      )}
+                    </div>
+
+                    <button
+                      onClick={() => handleCopySim(device.simNumber, device.id)}
+                      title="Copy SIM Number"
+                      className="p-2 rounded-lg bg-white border border-zinc-200 text-zinc-600 hover:text-black hover:border-zinc-300 transition-colors cursor-pointer shrink-0 shadow-2xs"
+                    >
+                      {isCopied ? (
+                        <Check className="w-3.5 h-3.5 text-emerald-600" />
+                      ) : (
+                        <Copy className="w-3.5 h-3.5" />
+                      )}
+                    </button>
+                  </div>
+
+                  {/* Notes */}
                   {device.notes && (
-                    <p className="text-xs text-zinc-600 mb-3 line-clamp-2 italic bg-zinc-50 p-2 rounded-lg border border-zinc-200">
-                      "{device.notes}"
+                    <p className="text-xs text-zinc-600 mt-3 line-clamp-2 italic">
+                      {device.notes}
                     </p>
                   )}
                 </div>
 
-                {/* Card Footer: REQUIRED FIELD 3: ADMIN NAME */}
-                <div className="pt-3 border-t border-zinc-200 flex items-center justify-between gap-2">
+                {/* Card Footer: Admin Name */}
+                <div className="pt-3 mt-4 border-t border-zinc-100 flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2 min-w-0">
                     <div
-                      className="w-7 h-7 rounded-lg flex items-center justify-center text-xs font-bold shrink-0 text-white shadow-sm"
+                      className="w-7 h-7 rounded-lg flex items-center justify-center text-xs font-bold shrink-0 text-white"
                       style={{ backgroundColor: admin?.color || '#f97316' }}
                     >
                       {(admin?.name || device.adminName || 'A')[0]}
                     </div>
                     <div className="min-w-0">
-                      <span className="text-[9px] font-bold text-zinc-500 uppercase tracking-wider block">
+                      <span className="text-[10px] text-zinc-500 font-bold uppercase tracking-wider block">
                         Assigned Admin
                       </span>
                       <p className="text-xs font-bold text-black truncate">
@@ -417,29 +440,14 @@ export const DeviceAllocationView: React.FC<DeviceAllocationViewProps> = ({
                     </div>
                   </div>
 
-                  {/* Actions */}
-                  <div className="flex items-center gap-1 shrink-0">
-                    <button
-                      id={`edit-device-${device.id}`}
-                      onClick={() => {
-                        onRequireAdminAuth(() => onEditDevice(device));
-                      }}
-                      title="Edit Allocation"
-                      className="p-1.5 text-zinc-500 hover:text-orange-600 hover:bg-orange-50 rounded-lg transition-colors cursor-pointer"
-                    >
-                      <Edit2 className="w-3.5 h-3.5" />
-                    </button>
-                    <button
-                      id={`delete-device-${device.id}`}
-                      onClick={() => {
-                        onRequireAdminAuth(() => onDeleteDevice(device.id));
-                      }}
-                      title="Delete Allocation"
-                      className="p-1.5 text-zinc-500 hover:text-pink-600 hover:bg-pink-50 rounded-lg transition-colors cursor-pointer"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
+                  {device.allocatedDate && (
+                    <div className="text-right shrink-0">
+                      <span className="text-[10px] text-zinc-400 font-bold uppercase block">Since</span>
+                      <span className="text-[11px] text-zinc-600 font-semibold">
+                        {device.allocatedDate}
+                      </span>
+                    </div>
+                  )}
                 </div>
               </div>
             );
@@ -447,7 +455,7 @@ export const DeviceAllocationView: React.FC<DeviceAllocationViewProps> = ({
         </div>
       ) : (
         /* TABLE VIEW */
-        <div className="bg-white border border-zinc-200 rounded-2xl overflow-hidden shadow-sm">
+        <div className="bg-white border border-zinc-200 rounded-2xl overflow-hidden shadow-xs">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs text-zinc-800">
               <thead className="bg-zinc-50 text-[11px] font-bold text-zinc-700 uppercase tracking-wider border-b border-zinc-200">
@@ -481,10 +489,10 @@ export const DeviceAllocationView: React.FC<DeviceAllocationViewProps> = ({
                             {(admin?.name || device.adminName || 'A')[0]}
                           </div>
                           <div>
-                            <p className="font-bold text-black">
+                            <p className="font-bold text-black text-xs">
                               {admin?.name || device.adminName || 'Unassigned'}
                             </p>
-                            <p className="text-[10px] text-zinc-500">
+                            <p className="text-[11px] text-zinc-500">
                               {admin?.department || 'Operations'}
                             </p>
                           </div>
@@ -498,11 +506,11 @@ export const DeviceAllocationView: React.FC<DeviceAllocationViewProps> = ({
                             {getDeviceIcon(device.deviceType)}
                           </span>
                           <div>
-                            <p className="font-bold text-black">
+                            <p className="font-bold text-black text-xs">
                               {device.deviceName}
                             </p>
                             {device.imeiOrSerial && (
-                              <p className="text-[10px] text-zinc-500 font-mono truncate max-w-[180px]">
+                              <p className="text-[11px] text-zinc-500 font-mono truncate max-w-[160px]">
                                 {device.imeiOrSerial}
                               </p>
                             )}
@@ -512,7 +520,7 @@ export const DeviceAllocationView: React.FC<DeviceAllocationViewProps> = ({
 
                       {/* SIM Number */}
                       <td className="px-5 py-4 whitespace-nowrap">
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-1.5">
                           <span className="font-mono font-bold text-black bg-zinc-100 px-2 py-1 rounded-md border border-zinc-200">
                             {device.simNumber}
                           </span>
@@ -538,7 +546,7 @@ export const DeviceAllocationView: React.FC<DeviceAllocationViewProps> = ({
                       {/* Status */}
                       <td className="px-5 py-4 whitespace-nowrap">
                         <span
-                          className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                          className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold ${
                             device.status === 'Active'
                               ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
                               : device.status === 'Spare'
@@ -551,7 +559,7 @@ export const DeviceAllocationView: React.FC<DeviceAllocationViewProps> = ({
                       </td>
 
                       {/* Date */}
-                      <td className="px-5 py-4 whitespace-nowrap text-zinc-500 text-xs font-medium">
+                      <td className="px-5 py-4 whitespace-nowrap text-zinc-500 font-medium">
                         {device.allocatedDate || '—'}
                       </td>
 

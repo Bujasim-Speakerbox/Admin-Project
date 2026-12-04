@@ -19,7 +19,8 @@ import {
   FileSpreadsheet,
   RefreshCw,
   Loader2,
-  AlertCircle
+  AlertCircle,
+  Contact
 } from 'lucide-react';
 import { ActiveTab } from '../types';
 import { SheetConnectionStatus } from './modals/GoogleSheetsModal';
@@ -36,6 +37,7 @@ interface NavbarProps {
   onOpenAddProject: () => void;
   onOpenAddClient?: () => void;
   onOpenAddDevice?: () => void;
+  onOpenAddTeamMember?: () => void;
   onClearAllData: () => void;
   onOpenChangePassword?: () => void;
   sheetStatus: SheetConnectionStatus;
@@ -56,6 +58,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   onOpenAddProject,
   onOpenAddClient,
   onOpenAddDevice,
+  onOpenAddTeamMember,
   onClearAllData,
   onOpenChangePassword,
   sheetStatus,
@@ -105,7 +108,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search admins, projects, clients, devices..."
+              placeholder="Search admins, projects, clients, devices, team..."
               className="w-full pl-9 pr-4 py-2 text-sm bg-zinc-100/90 border border-zinc-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500 focus:bg-white focus:border-orange-500 transition-all text-black placeholder-zinc-500 font-medium"
             />
             {searchQuery && (
@@ -223,6 +226,16 @@ export const Navbar: React.FC<NavbarProps> = ({
                       >
                         <Smartphone className="w-4 h-4 text-purple-600" />
                         <span>Allocate Device</span>
+                      </button>
+                    )}
+                    {onOpenAddTeamMember && (
+                      <button
+                        id="add-team-member-option"
+                        onClick={onOpenAddTeamMember}
+                        className="w-full px-4 py-2 text-left text-sm font-semibold text-zinc-800 hover:bg-orange-50 hover:text-orange-700 flex items-center gap-2 border-t border-zinc-100 transition-colors"
+                      >
+                        <Contact className="w-4 h-4 text-orange-600" />
+                        <span>Add Team Member</span>
                       </button>
                     )}
                     {onOpenChangePassword && (
@@ -351,6 +364,18 @@ export const Navbar: React.FC<NavbarProps> = ({
                 Unlocked
               </span>
             )}
+          </button>
+          <button
+            id="tab-team"
+            onClick={() => setActiveTab('team')}
+            className={`pb-3 text-sm flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap ${
+              activeTab === 'team'
+                ? 'border-b-2 border-orange-500 text-orange-600 font-bold'
+                : 'border-transparent text-zinc-600 hover:text-black hover:border-zinc-300 font-semibold'
+            }`}
+          >
+            <Contact className="w-4 h-4" />
+            <span>Team Details</span>
           </button>
         </div>
       </div>

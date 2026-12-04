@@ -165,11 +165,11 @@ export const ProjectsView: React.FC<ProjectsViewProps> = ({
   return (
     <div id="projects-view-container" className="space-y-6">
       {/* Quick Billing Cycle Summary Tabs / Strip */}
-      <div className="bg-white p-3 rounded-2xl border border-zinc-200 shadow-sm overflow-x-auto">
+      <div className="bg-white p-3 rounded-2xl border border-zinc-200 shadow-xs overflow-x-auto">
         <div className="flex items-center gap-2 min-w-max">
-          <span className="text-xs font-bold text-zinc-500 uppercase tracking-wider pl-2 pr-1 flex items-center gap-1.5">
+          <span className="text-xs font-bold text-zinc-500 uppercase tracking-wider px-2 flex items-center gap-1.5">
             <Calendar className="w-3.5 h-3.5 text-orange-600" />
-            <span>Billing Cycles:</span>
+            <span>Cycles:</span>
           </span>
           <button
             onClick={() => setSelectedCycle('all')}
@@ -179,7 +179,7 @@ export const ProjectsView: React.FC<ProjectsViewProps> = ({
                 : 'bg-zinc-100 text-zinc-700 hover:bg-zinc-200'
             }`}
           >
-            All Cycles ({projects.length})
+            All ({projects.length})
           </button>
           {(['1 to 30 or 31', '5 to 5', '10 to 10', '15 to 15', '20 to 20', '25 to 25'] as BillingCycle[]).map((cycle) => (
             <button
@@ -192,7 +192,7 @@ export const ProjectsView: React.FC<ProjectsViewProps> = ({
               }`}
             >
               <span>{cycle}</span>
-              <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-bold ${
+              <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
                 selectedCycle === cycle ? 'bg-orange-700 text-white' : 'bg-zinc-100 text-zinc-600'
               }`}>
                 {cycleCounts[cycle]}
@@ -203,7 +203,7 @@ export const ProjectsView: React.FC<ProjectsViewProps> = ({
       </div>
 
       {/* Directory Filters & Controls */}
-      <div className="bg-white p-4 rounded-2xl border border-zinc-200 shadow-sm flex flex-col md:flex-row items-center justify-between gap-4">
+      <div className="bg-white p-4 rounded-2xl border border-zinc-200 shadow-xs flex flex-col md:flex-row items-center justify-between gap-4">
         <div className="flex items-center gap-3 flex-wrap w-full md:w-auto">
           <div className="flex items-center gap-1.5 text-xs font-bold text-zinc-800 uppercase tracking-wider">
             <Filter className="w-3.5 h-3.5 text-orange-500" />
@@ -215,7 +215,7 @@ export const ProjectsView: React.FC<ProjectsViewProps> = ({
             id="filter-admin-select"
             value={selectedAdminId}
             onChange={(e) => setSelectedAdminId(e.target.value)}
-            className="text-xs bg-zinc-50 border border-zinc-300 rounded-lg px-3 py-2 text-black font-semibold focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-orange-500 cursor-pointer"
+            className="text-xs bg-zinc-50 border border-zinc-300 rounded-xl px-3 py-2 text-black font-semibold focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-orange-500 cursor-pointer"
           >
             <option value="all">All Admins ({admins.length})</option>
             {admins.map((admin) => (
@@ -230,7 +230,7 @@ export const ProjectsView: React.FC<ProjectsViewProps> = ({
             id="filter-cycle-select"
             value={selectedCycle}
             onChange={(e) => setSelectedCycle(e.target.value)}
-            className="text-xs bg-zinc-50 border border-zinc-300 rounded-lg px-3 py-2 text-black font-semibold focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-orange-500 cursor-pointer"
+            className="text-xs bg-zinc-50 border border-zinc-300 rounded-xl px-3 py-2 text-black font-semibold focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-orange-500 cursor-pointer"
           >
             <option value="all">All Billing Cycles</option>
             <option value="1 to 30 or 31">1 to 30 or 31 ({cycleCounts['1 to 30 or 31']})</option>
@@ -246,7 +246,7 @@ export const ProjectsView: React.FC<ProjectsViewProps> = ({
             id="filter-type-select"
             value={selectedType}
             onChange={(e) => setSelectedType(e.target.value)}
-            className="text-xs bg-zinc-50 border border-zinc-300 rounded-lg px-3 py-2 text-black font-semibold focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-orange-500 cursor-pointer"
+            className="text-xs bg-zinc-50 border border-zinc-300 rounded-xl px-3 py-2 text-black font-semibold focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-orange-500 cursor-pointer"
           >
             <option value="all">All Project Types</option>
             <option value="social_media">Social Media Projects</option>
@@ -258,7 +258,7 @@ export const ProjectsView: React.FC<ProjectsViewProps> = ({
             id="filter-status-select"
             value={selectedStatus}
             onChange={(e) => setSelectedStatus(e.target.value)}
-            className="text-xs bg-zinc-50 border border-zinc-300 rounded-lg px-3 py-2 text-black font-semibold focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-orange-500 cursor-pointer"
+            className="text-xs bg-zinc-50 border border-zinc-300 rounded-xl px-3 py-2 text-black font-semibold focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-orange-500 cursor-pointer"
           >
             <option value="all">All Statuses</option>
             <option value="Active">Active</option>
@@ -267,17 +267,18 @@ export const ProjectsView: React.FC<ProjectsViewProps> = ({
             <option value="Completed">Completed</option>
           </select>
 
-          {/* Priority Filter */}
+          {/* Partnership Level Filter */}
           <select
             id="filter-priority-select"
             value={selectedPriority}
             onChange={(e) => setSelectedPriority(e.target.value)}
-            className="text-xs bg-zinc-50 border border-zinc-300 rounded-lg px-3 py-2 text-black font-semibold focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-orange-500 cursor-pointer"
+            className="text-xs bg-zinc-50 border border-zinc-300 rounded-xl px-3 py-2 text-black font-semibold focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-orange-500 cursor-pointer"
           >
-            <option value="all">All Priorities</option>
-            <option value="High">High Priority</option>
-            <option value="Medium">Medium Priority</option>
-            <option value="Low">Low Priority</option>
+            <option value="all">All Partnership Levels</option>
+            <option value="Execution">Execution</option>
+            <option value="Content">Content</option>
+            <option value="Strategic">Strategic</option>
+            <option value="Leadership">Leadership</option>
           </select>
         </div>
 
@@ -290,20 +291,20 @@ export const ProjectsView: React.FC<ProjectsViewProps> = ({
               id="sort-projects-select"
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value as any)}
-              className="text-xs bg-zinc-50 border border-zinc-300 rounded-lg px-2.5 py-1.5 text-black font-bold focus:outline-none focus:ring-2 focus:ring-orange-500 cursor-pointer"
+              className="text-xs bg-zinc-50 border border-zinc-300 rounded-xl px-3 py-2 text-black font-bold focus:outline-none focus:ring-2 focus:ring-orange-500 cursor-pointer"
             >
               <option value="billing_cycle">Billing Cycle Order (1-30/31, 5-5, 10-10, 15-15, 20-20, 25-25)</option>
               <option value="name">Project Name</option>
               <option value="admin">Assigned Admin</option>
               <option value="status">Status</option>
-              <option value="priority">Priority</option>
+              <option value="priority">Partnership Level</option>
             </select>
           </div>
 
           <button
             id="projects-directory-add-btn"
             onClick={onAddProject}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold text-white bg-gradient-to-r from-orange-500 to-orange-600 hover:from-orange-600 hover:to-orange-700 rounded-lg shadow-sm transition-all cursor-pointer shrink-0"
+            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-white bg-gradient-to-r from-orange-500 to-orange-600 hover:from-orange-600 hover:to-orange-700 rounded-xl shadow-xs transition-all cursor-pointer shrink-0"
           >
             <Plus className="w-4 h-4" />
             <span>New Project</span>
@@ -317,25 +318,25 @@ export const ProjectsView: React.FC<ProjectsViewProps> = ({
           Showing <span className="font-bold text-black">{sortedProjects.length}</span> of{' '}
           <span className="font-bold text-black">{projects.length}</span> total projects
           {selectedCycle !== 'all' && (
-            <span className="ml-1 text-orange-600 font-bold">({selectedCycle} cycle)</span>
+            <span className="ml-1.5 text-orange-600 font-bold">({selectedCycle} cycle)</span>
           )}
         </p>
         {sortBy === 'billing_cycle' && (
-          <p className="text-[11px] font-bold text-orange-700 bg-orange-50 border border-orange-200 px-2.5 py-0.5 rounded-full flex items-center gap-1">
+          <p className="text-[11px] font-bold text-orange-700 bg-orange-50 border border-orange-200 px-2.5 py-0.5 rounded-full flex items-center gap-1.5">
             <Layers className="w-3 h-3 text-orange-600" />
-            <span>Sorted in Billing Cycle Order: 1 to 30/31 → 5 to 5 → 10 to 10 → 15 to 15 → 20 to 20 → 25 to 25</span>
+            <span>Billing Cycle Order: 1-30/31 → 5-5 → 10-10 → 15-15 → 20-20 → 25-25</span>
           </p>
         )}
       </div>
 
       {/* Projects Table / List */}
       {sortedProjects.length === 0 ? (
-        <div className="bg-white rounded-2xl border border-zinc-200 p-12 text-center shadow-sm">
+        <div className="bg-white rounded-2xl border border-zinc-200 p-12 text-center shadow-xs">
           <FolderPlus className="w-10 h-10 text-orange-400 mx-auto mb-3" />
-          <h3 className="text-sm font-bold text-black mb-1">
+          <h3 className="text-base font-bold text-black mb-1">
             {projects.length === 0 ? 'No Projects Added Yet' : 'No Projects Found'}
           </h3>
-          <p className="text-xs text-zinc-500 max-w-sm mx-auto mb-4 font-normal">
+          <p className="text-sm text-zinc-500 max-w-sm mx-auto mb-5 font-normal">
             {projects.length === 0
               ? 'Start by adding your first Social Media or Branding project.'
               : 'No projects match your current filters or search query. Try clearing filters or adding a new project.'}
@@ -344,7 +345,7 @@ export const ProjectsView: React.FC<ProjectsViewProps> = ({
             <button
               id="add-first-project-btn"
               onClick={onAddProject}
-              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-white bg-gradient-to-r from-orange-500 to-orange-600 hover:from-orange-600 hover:to-orange-700 rounded-xl shadow-sm transition-all cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-white bg-gradient-to-r from-orange-500 to-orange-600 hover:from-orange-600 hover:to-orange-700 rounded-xl shadow-xs transition-all cursor-pointer"
             >
               <Plus className="w-4 h-4" />
               <span>Add First Project</span>
@@ -359,26 +360,26 @@ export const ProjectsView: React.FC<ProjectsViewProps> = ({
                 setSelectedPriority('all');
                 setSelectedType('all');
               }}
-              className="px-3.5 py-1.5 text-xs font-bold text-orange-600 bg-orange-50 hover:bg-orange-100 border border-orange-200 rounded-lg transition-colors cursor-pointer"
+              className="px-4 py-2 text-xs font-bold text-orange-600 bg-orange-50 hover:bg-orange-100 border border-orange-200 rounded-xl transition-colors cursor-pointer"
             >
               Reset Filters
             </button>
           )}
         </div>
       ) : (
-        <div className="bg-white rounded-2xl border border-zinc-200 shadow-sm overflow-hidden">
+        <div className="bg-white rounded-2xl border border-zinc-200 shadow-xs overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="bg-zinc-50 border-b border-zinc-200 text-[11px] font-bold text-zinc-700 uppercase tracking-wider">
+                <tr className="bg-zinc-50 border-b border-zinc-200 text-xs font-bold text-zinc-700 uppercase tracking-wider">
                   <th className="py-3 px-4">Project Name & Category</th>
                   <th className="py-3 px-4">Billing Cycle</th>
                   <th className="py-3 px-4">Assigned Admin</th>
-                  <th className="py-3 px-4">Priority</th>
+                  <th className="py-3 px-4">Partnership Level</th>
                   <th className="py-3 px-4 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-zinc-200 text-xs">
+              <tbody className="divide-y divide-zinc-200 text-sm">
                 {sortedProjects.map((project, index) => {
                   const admin = admins.find((a) => a.id === project.adminId);
                   const cycle = getProjectCycle(project);
@@ -390,14 +391,14 @@ export const ProjectsView: React.FC<ProjectsViewProps> = ({
                   return (
                     <React.Fragment key={project.id}>
                       {isNewCycleGroup && (
-                        <tr className="bg-zinc-100/80 border-t-2 border-b border-zinc-200">
+                        <tr className="bg-zinc-100/80 border-t border-b border-zinc-200">
                           <td colSpan={5} className="py-2 px-4">
                             <div className="flex items-center justify-between">
-                              <span className="text-[11px] font-black uppercase tracking-wider text-black flex items-center gap-2">
+                              <span className="text-xs font-black uppercase tracking-wider text-black flex items-center gap-2">
                                 <span className="w-2 h-2 rounded-full bg-orange-500" />
                                 <span>{cycle} Billing Cycle Projects</span>
                               </span>
-                              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white border border-zinc-200 text-zinc-700">
+                              <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-white border border-zinc-200 text-zinc-700">
                                 {sortedProjects.filter((p) => getProjectCycle(p) === cycle).length} projects
                               </span>
                             </div>
@@ -407,22 +408,20 @@ export const ProjectsView: React.FC<ProjectsViewProps> = ({
                       <tr className="hover:bg-orange-50/20 transition-colors">
                         {/* Project Name & Category with Date */}
                         <td className="py-3.5 px-4 font-bold text-black">
-                          <div className="flex items-center justify-between gap-3 max-w-lg">
-                            <div className="flex flex-col min-w-0">
-                              <div className="flex items-center gap-2">
-                                <span className="truncate text-sm font-bold text-black">{project.name}</span>
-                                {project.projectType === 'branding' && (
-                                  <span className="text-[9px] px-1.5 py-0.5 rounded font-bold bg-pink-50 text-pink-700 border border-pink-200 shrink-0">
-                                    Branding
-                                  </span>
-                                )}
-                              </div>
+                          <div className="flex items-center justify-between gap-2 max-w-lg">
+                            <div className="flex items-center gap-2 min-w-0">
+                              <span className="truncate">{project.name}</span>
+                              {project.projectType === 'branding' && (
+                                <span className="text-[10px] px-1.5 py-0.5 rounded-md font-bold bg-pink-50 text-pink-700 border border-pink-200 shrink-0">
+                                  Branding
+                                </span>
+                              )}
                               {project.category && (
-                                <span className="text-[11px] text-zinc-500 font-normal truncate mt-0.5">{project.category}</span>
+                                <span className="text-xs text-zinc-500 font-normal truncate">· {project.category}</span>
                               )}
                             </div>
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold text-zinc-600 bg-zinc-100 border border-zinc-200 shrink-0">
-                              <Clock className="w-2.5 h-2.5 text-zinc-400" />
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold text-zinc-600 bg-zinc-100 border border-zinc-200 shrink-0">
+                              <Clock className="w-3 h-3 text-zinc-400" />
                               <span>{formatProjectDates(project)}</span>
                             </span>
                           </div>
@@ -443,27 +442,29 @@ export const ProjectsView: React.FC<ProjectsViewProps> = ({
                         {/* Admin Tag */}
                         <td className="py-3.5 px-4">
                           {admin ? (
-                            <div className="flex items-center gap-1.5">
+                            <div className="flex items-center gap-2">
                               <div
                                 className="w-2.5 h-2.5 rounded-full shrink-0"
                                 style={{ backgroundColor: admin.color }}
                               />
-                              <span className="font-bold text-black">{admin.name}</span>
+                              <span className="font-bold text-black text-xs">{admin.name}</span>
                             </div>
                           ) : (
-                            <span className="text-zinc-400 italic">Unassigned</span>
+                            <span className="text-zinc-400 italic text-xs">Unassigned</span>
                           )}
                         </td>
 
-                        {/* Priority Tag */}
-                        <td className="py-3.5 px-4">
+                        {/* Partnership Level Tag */}
+                        <td className="py-3.5 px-4 whitespace-nowrap">
                           <span
-                            className={`text-[10px] uppercase font-bold px-2 py-0.5 rounded border ${
-                              project.priority === 'High'
+                            className={`text-xs font-bold px-2.5 py-0.5 rounded-lg border ${
+                              project.priority === 'Leadership'
                                 ? 'bg-pink-50 text-pink-700 border-pink-200'
-                                : project.priority === 'Medium'
-                                ? 'bg-amber-50 text-amber-700 border-amber-200'
-                                : 'bg-zinc-100 text-zinc-700 border-zinc-200'
+                                : project.priority === 'Strategic'
+                                ? 'bg-purple-50 text-purple-700 border-purple-200'
+                                : project.priority === 'Content'
+                                ? 'bg-orange-50 text-orange-700 border-orange-200'
+                                : 'bg-emerald-50 text-emerald-700 border-emerald-200'
                             }`}
                           >
                             {project.priority}

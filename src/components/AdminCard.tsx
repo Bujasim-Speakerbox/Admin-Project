@@ -74,12 +74,15 @@ export const AdminCard: React.FC<AdminCardProps> = ({
 
   const getPriorityBadge = (priority: ProjectPriority) => {
     switch (priority) {
-      case 'High':
-        return <span className="text-[10px] uppercase font-bold text-rose-700 bg-rose-50 px-2 py-0.5 rounded border border-rose-200">High</span>;
-      case 'Medium':
-        return <span className="text-[10px] uppercase font-bold text-amber-800 bg-amber-50 px-2 py-0.5 rounded border border-amber-200">Med</span>;
-      case 'Low':
-        return <span className="text-[10px] uppercase font-bold text-zinc-700 bg-zinc-100 px-2 py-0.5 rounded border border-zinc-200">Low</span>;
+      case 'Leadership':
+        return <span className="text-[10px] font-bold text-pink-700 bg-pink-50 px-2 py-0.5 rounded border border-pink-200">Leadership</span>;
+      case 'Strategic':
+        return <span className="text-[10px] font-bold text-purple-700 bg-purple-50 px-2 py-0.5 rounded border border-purple-200">Strategic</span>;
+      case 'Content':
+        return <span className="text-[10px] font-bold text-orange-700 bg-orange-50 px-2 py-0.5 rounded border border-orange-200">Content</span>;
+      case 'Execution':
+      default:
+        return <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">Execution</span>;
     }
   };
 

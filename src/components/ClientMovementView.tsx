@@ -3,7 +3,6 @@ import {
   UserCheck,
   UserMinus,
   Calendar,
-  Sparkles,
   AlertCircle,
   Plus,
   Search,
@@ -17,6 +16,7 @@ import {
   ChevronRight,
 } from 'lucide-react';
 import { Admin, Project, ClientMovement, ClientMovementType } from '../types';
+import { ClientMovementChart } from './ClientMovementChart';
 
 interface ClientMovementViewProps {
   movements: ClientMovement[];
@@ -101,13 +101,12 @@ export const ClientMovementView: React.FC<ClientMovementViewProps> = ({
       if (searchQuery.trim()) {
         const query = searchQuery.toLowerCase();
         const matchesProject = m.projectName.toLowerCase().includes(query);
-        const matchesBrand = m.brandType?.toLowerCase().includes(query);
         const matchesExitReason = m.exitReason?.toLowerCase().includes(query);
         const matchesNotes = m.notes?.toLowerCase().includes(query);
         const admin = admins.find((a) => a.id === m.adminId);
         const matchesAdmin = admin?.name.toLowerCase().includes(query);
 
-        if (!matchesProject && !matchesBrand && !matchesExitReason && !matchesNotes && !matchesAdmin) {
+        if (!matchesProject && !matchesExitReason && !matchesNotes && !matchesAdmin) {
           return false;
         }
       }
@@ -127,16 +126,17 @@ export const ClientMovementView: React.FC<ClientMovementViewProps> = ({
     const exit = scopeMovements.filter((m) => m.clientType === 'exit');
     const net = onboarded.length - exit.length;
 
-    // Distinct brand types count
-    const brandTypes = new Set(onboarded.map((o) => o.brandType).filter(Boolean));
-
     return {
       totalOnboarded: onboarded.length,
       totalExit: exit.length,
       netMovement: net,
-      brandTypesCount: brandTypes.size,
     };
   }, [movements, selectedMonth, selectedAdminId]);
+
+  const chartMovements = useMemo(() => {
+    if (selectedAdminId === 'all') return movements;
+    return movements.filter((m) => m.adminId === selectedAdminId);
+  }, [movements, selectedAdminId]);
 
   // Group filtered movements by month
   const groupedByMonth = useMemo(() => {
@@ -185,35 +185,33 @@ export const ClientMovementView: React.FC<ClientMovementViewProps> = ({
   return (
     <div id="client-lifecycle-page" className="space-y-6">
       {/* Top Header & Prominent Top-Right Option Selectors */}
-      <div className="bg-white border border-zinc-200 rounded-2xl p-4 sm:p-6 shadow-sm">
+      <div className="bg-white border border-zinc-200 rounded-2xl p-4 sm:p-6 shadow-xs">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           {/* Left Title and Description */}
-          <div>
-            <div className="flex items-center gap-2.5">
-              <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-orange-500 to-pink-600 flex items-center justify-center text-white shadow-sm">
-                <TrendingUp className="w-5 h-5" />
-              </div>
-              <div>
-                <h2 className="text-xl font-black text-black tracking-tight">
-                  Client Movement Tracker
-                </h2>
-                <p className="text-xs text-zinc-500">
-                  Month-wise registry of Onboarded Clients (with brand types) and Exit Clients (with exit reasons)
-                </p>
-              </div>
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-orange-500 to-pink-600 flex items-center justify-center text-white shadow-xs shrink-0">
+              <TrendingUp className="w-5 h-5" />
+            </div>
+            <div>
+              <h2 className="text-xl font-black text-black tracking-tight">
+                Client Movement Tracker
+              </h2>
+              <p className="text-xs text-zinc-500 mt-0.5">
+                Month-wise registry of Onboarded Clients and Exit Clients (with exit reasons)
+              </p>
             </div>
           </div>
 
-          {/* TOP RIGHT SELECTION SECTION: User requested option from top right */}
+          {/* TOP RIGHT SELECTION SECTION */}
           <div id="top-right-client-options" className="flex flex-wrap items-center gap-2.5 lg:justify-end">
             {/* Top Right Option 1: Onboarded vs Exit Client Selector */}
-            <div className="inline-flex p-1 bg-zinc-100 border border-zinc-200 rounded-xl shadow-xs">
+            <div className="inline-flex p-1 bg-zinc-100 border border-zinc-200 rounded-xl shadow-2xs">
               <button
                 id="select-option-all"
                 onClick={() => setSelectedType('all')}
                 className={`px-3 py-1.5 text-xs font-bold rounded-lg transition-all cursor-pointer ${
                   selectedType === 'all'
-                    ? 'bg-black text-white shadow-sm'
+                    ? 'bg-black text-white shadow-xs'
                     : 'text-zinc-600 hover:text-black'
                 }`}
               >
@@ -224,13 +222,13 @@ export const ClientMovementView: React.FC<ClientMovementViewProps> = ({
                 onClick={() => setSelectedType('onboarded')}
                 className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg transition-all cursor-pointer ${
                   selectedType === 'onboarded'
-                    ? 'bg-emerald-600 text-white shadow-sm'
+                    ? 'bg-emerald-600 text-white shadow-xs'
                     : 'text-zinc-600 hover:text-emerald-700'
                 }`}
               >
                 <UserCheck className="w-3.5 h-3.5" />
                 <span>Onboarded</span>
-                <span className={`ml-1 px-1.5 py-0.2 rounded-full text-[10px] font-bold ${
+                <span className={`ml-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
                   selectedType === 'onboarded' ? 'bg-emerald-700 text-white' : 'bg-emerald-100 text-emerald-800'
                 }`}>
                   {stats.totalOnboarded}
@@ -241,13 +239,13 @@ export const ClientMovementView: React.FC<ClientMovementViewProps> = ({
                 onClick={() => setSelectedType('exit')}
                 className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg transition-all cursor-pointer ${
                   selectedType === 'exit'
-                    ? 'bg-pink-600 text-white shadow-sm'
+                    ? 'bg-pink-600 text-white shadow-xs'
                     : 'text-zinc-600 hover:text-pink-700'
                 }`}
               >
                 <UserMinus className="w-3.5 h-3.5" />
                 <span>Exit Clients</span>
-                <span className={`ml-1 px-1.5 py-0.2 rounded-full text-[10px] font-bold ${
+                <span className={`ml-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
                   selectedType === 'exit' ? 'bg-pink-700 text-white' : 'bg-pink-100 text-pink-800'
                 }`}>
                   {stats.totalExit}
@@ -306,7 +304,7 @@ export const ClientMovementView: React.FC<ClientMovementViewProps> = ({
                   );
                 });
               }}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold text-white bg-gradient-to-r from-orange-500 to-orange-600 hover:from-orange-600 hover:to-orange-700 rounded-xl shadow-sm transition-all cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold text-white bg-gradient-to-r from-orange-500 to-orange-600 hover:from-orange-600 hover:to-orange-700 rounded-xl shadow-xs transition-all cursor-pointer"
             >
               <Plus className="w-4 h-4" />
               <span>Record Client</span>
@@ -332,9 +330,9 @@ export const ClientMovementView: React.FC<ClientMovementViewProps> = ({
               <ArrowUpRight className="w-3.5 h-3.5 text-emerald-600" />
             </div>
             <div className="flex items-baseline gap-2 mt-1">
-              <span className="text-xl font-black text-emerald-700">{stats.totalOnboarded}</span>
-              <span className="text-[10px] text-emerald-800 font-semibold">
-                {stats.brandTypesCount} brand types
+              <span className="text-xl font-black text-emerald-700 tabular-nums">{stats.totalOnboarded}</span>
+              <span className="text-[11px] text-emerald-800 font-semibold">
+                new clients
               </span>
             </div>
           </div>
@@ -345,8 +343,8 @@ export const ClientMovementView: React.FC<ClientMovementViewProps> = ({
               <ArrowDownRight className="w-3.5 h-3.5 text-pink-600" />
             </div>
             <div className="flex items-baseline gap-2 mt-1">
-              <span className="text-xl font-black text-pink-700">{stats.totalExit}</span>
-              <span className="text-[10px] text-pink-800 font-semibold">completed / churn</span>
+              <span className="text-xl font-black text-pink-700 tabular-nums">{stats.totalExit}</span>
+              <span className="text-[11px] text-pink-800 font-semibold">completed / churn</span>
             </div>
           </div>
 
@@ -355,7 +353,7 @@ export const ClientMovementView: React.FC<ClientMovementViewProps> = ({
               <span className="text-[11px] font-bold text-zinc-500 uppercase tracking-wider">Net Client Delta</span>
               <TrendingUp className="w-3.5 h-3.5 text-orange-500" />
             </div>
-            <p className={`text-xl font-black mt-1 ${
+            <p className={`text-xl font-black mt-1 tabular-nums ${
               stats.netMovement > 0
                 ? 'text-emerald-700'
                 : stats.netMovement < 0
@@ -368,6 +366,22 @@ export const ClientMovementView: React.FC<ClientMovementViewProps> = ({
         </div>
       </div>
 
+      {/* Monthly Onboarding vs Exit Comparison Graph */}
+      <ClientMovementChart
+        movements={chartMovements}
+        selectedMonth={selectedMonth}
+        onSelectMonth={setSelectedMonth}
+        formatMonthLabel={formatMonthLabel}
+        onOpenAddClient={() => {
+          onRequireAdminAuth(() => {
+            onOpenAddClient(
+              selectedType === 'exit' ? 'exit' : 'onboarded',
+              selectedMonth !== 'all' ? selectedMonth : undefined
+            );
+          });
+        }}
+      />
+
       {/* Filter and Search Bar */}
       <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
         {/* Search */}
@@ -378,8 +392,8 @@ export const ClientMovementView: React.FC<ClientMovementViewProps> = ({
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search by project name, brand type, or exit reason..."
-            className="w-full pl-9 pr-4 py-2 text-xs bg-white border border-zinc-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-orange-500 text-black placeholder-zinc-400 font-medium shadow-xs"
+            placeholder="Search by project name, admin, or exit reason..."
+            className="w-full pl-9 pr-4 py-2 text-xs bg-white border border-zinc-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-orange-500 text-black placeholder-zinc-400 font-medium shadow-2xs"
           />
           {searchQuery && (
             <button
@@ -393,12 +407,12 @@ export const ClientMovementView: React.FC<ClientMovementViewProps> = ({
 
         {/* Filter by Admin */}
         <div className="flex items-center gap-2">
-          <Filter className="w-3.5 h-3.5 text-zinc-500" />
+          <Filter className="w-4 h-4 text-zinc-500" />
           <select
             id="client-admin-filter"
             value={selectedAdminId}
             onChange={(e) => setSelectedAdminId(e.target.value)}
-            className="text-xs bg-white border border-zinc-300 rounded-xl px-3 py-2 text-black font-semibold focus:outline-none focus:ring-2 focus:ring-orange-500 shadow-xs cursor-pointer"
+            className="text-xs bg-white border border-zinc-300 rounded-xl px-3 py-2 text-black font-semibold focus:outline-none focus:ring-2 focus:ring-orange-500 shadow-2xs cursor-pointer"
           >
             <option value="all">All Admins</option>
             {admins.map((admin) => (
@@ -412,8 +426,8 @@ export const ClientMovementView: React.FC<ClientMovementViewProps> = ({
 
       {/* Main Content: Month-wise Client Cards */}
       {groupedByMonth.length === 0 ? (
-        <div className="bg-white border border-zinc-200 rounded-2xl p-12 text-center shadow-sm">
-          <div className="w-12 h-12 rounded-xl bg-orange-50 text-orange-600 flex items-center justify-center mx-auto mb-3">
+        <div className="bg-white border border-zinc-200 rounded-2xl p-12 text-center shadow-xs">
+          <div className="w-12 h-12 rounded-2xl bg-orange-50 text-orange-600 flex items-center justify-center mx-auto mb-3">
             <Calendar className="w-6 h-6" />
           </div>
           <h3 className="text-base font-bold text-black">No client movements found</h3>
@@ -431,14 +445,14 @@ export const ClientMovementView: React.FC<ClientMovementViewProps> = ({
                 );
               });
             }}
-            className="mt-4 inline-flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-orange-500 to-orange-600 hover:from-orange-600 hover:to-orange-700 text-white rounded-xl text-xs font-bold transition-all shadow-sm cursor-pointer"
+            className="mt-4 inline-flex items-center gap-1.5 px-4 py-2 bg-gradient-to-r from-orange-500 to-orange-600 hover:from-orange-600 hover:to-orange-700 text-white rounded-xl text-xs font-bold transition-all shadow-xs cursor-pointer"
           >
             <Plus className="w-4 h-4" />
             <span>Record New Client</span>
           </button>
         </div>
       ) : (
-        <div className="space-y-8">
+        <div className="space-y-5">
           {groupedByMonth.map((group) => {
             const monthOnboarded = group.items.filter((m) => m.clientType === 'onboarded');
             const monthExit = group.items.filter((m) => m.clientType === 'exit');
@@ -447,39 +461,40 @@ export const ClientMovementView: React.FC<ClientMovementViewProps> = ({
               <div 
                 key={group.month} 
                 id={`month-section-${group.month}`}
-                className="bg-white border border-zinc-200 rounded-2xl p-5 sm:p-6 space-y-5 shadow-sm"
+                className="bg-white border border-zinc-200 rounded-2xl p-4 sm:p-5 space-y-4 shadow-xs"
               >
                 {/* Month Group Header */}
-                <div className="flex items-center justify-between flex-wrap gap-2 pb-4 border-b border-zinc-200">
+                <div className="flex items-center justify-between flex-wrap gap-2 pb-3 border-b border-zinc-200">
                   <div className="flex items-center gap-2.5">
-                    <div className="w-8 h-8 rounded-lg bg-orange-50 border border-orange-200 text-orange-600 flex items-center justify-center font-bold text-xs">
-                      <Calendar className="w-4 h-4" />
+                    <div className="w-7 h-7 rounded-lg bg-orange-50 border border-orange-200 text-orange-600 flex items-center justify-center font-bold text-xs">
+                      <Calendar className="w-3.5 h-3.5" />
                     </div>
-                    <div>
-                      <h3 className="text-base font-black text-black">
+                    <div className="flex items-baseline gap-2 flex-wrap">
+                      <h3 className="text-sm font-black text-black uppercase tracking-wide">
                         {formatMonthLabel(group.month)}
                       </h3>
-                      <p className="text-[11px] text-zinc-500 font-medium">
-                        Month overview: {monthOnboarded.length} onboarded, {monthExit.length} exited
-                      </p>
+                      <span className="text-xs text-zinc-500 font-medium tabular-nums">
+                        ({monthOnboarded.length} onboarded · {monthExit.length} exited)
+                      </span>
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2">
-                    <span className="px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 flex items-center gap-1.5">
-                      <UserCheck className="w-3.5 h-3.5 text-emerald-600" />
-                      <span>+{monthOnboarded.length} Onboarded</span>
+                  <div className="flex items-center gap-2 text-xs font-bold tabular-nums">
+                    <span className="text-emerald-700 inline-flex items-center gap-1">
+                      <UserCheck className="w-3.5 h-3.5" />
+                      +{monthOnboarded.length} Onboarded
                     </span>
-                    <span className="px-2.5 py-1 rounded-lg text-xs font-bold bg-pink-50 text-pink-800 border border-pink-200 flex items-center gap-1.5">
-                      <UserMinus className="w-3.5 h-3.5 text-pink-600" />
-                      <span>-{monthExit.length} Exited</span>
+                    <span className="text-zinc-300">|</span>
+                    <span className="text-pink-700 inline-flex items-center gap-1">
+                      <UserMinus className="w-3.5 h-3.5" />
+                      -{monthExit.length} Exited
                     </span>
                   </div>
                 </div>
 
-                {/* Grid of Client Cards for this Month */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {group.items.map((movement) => {
+                {/* Separated Subsections: Onboarded Projects vs Exit Projects */}
+                {(() => {
+                  const renderMovementCard = (movement: ClientMovement) => {
                     const admin = admins.find((a) => a.id === movement.adminId);
                     const isOnboarded = movement.clientType === 'onboarded';
 
@@ -487,136 +502,165 @@ export const ClientMovementView: React.FC<ClientMovementViewProps> = ({
                       <div
                         key={movement.id}
                         id={`client-card-${movement.id}`}
-                        className={`rounded-xl p-4.5 border transition-all hover:shadow-md flex flex-col justify-between ${
+                        className={`rounded-lg px-3 py-2 border transition-all hover:shadow-xs flex flex-col justify-between ${
                           isOnboarded
-                            ? 'bg-white border-emerald-200 hover:border-emerald-400'
-                            : 'bg-white border-pink-200 hover:border-pink-400'
+                            ? 'bg-white border-emerald-200/90 hover:border-emerald-400'
+                            : 'bg-white border-pink-200/90 hover:border-pink-400'
                         }`}
                       >
-                        {/* Card Header: Type Badge & Date */}
                         <div>
-                          <div className="flex items-center justify-between gap-2 mb-2.5">
-                            <span
-                              className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
-                                isOnboarded
-                                  ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
-                                  : 'bg-pink-100 text-pink-800 border border-pink-300'
-                              }`}
-                            >
-                              {isOnboarded ? (
-                                <>
-                                  <UserCheck className="w-3 h-3 text-emerald-700" />
-                                  <span>Onboarded Client</span>
-                                </>
-                              ) : (
-                                <>
-                                  <UserMinus className="w-3 h-3 text-pink-700" />
-                                  <span>Exit Client</span>
-                                </>
-                              )}
-                            </span>
-
-                            <div className="flex items-center gap-1.5">
-                              <span className="text-[11px] text-zinc-500 font-semibold">
-                                {formatDateLabel(movement.date)}
-                              </span>
-                            </div>
-                          </div>
-
-                          {/* Client / Project Name */}
-                          <div className="flex items-baseline justify-between gap-2 mb-2">
-                            <h4 className="text-base font-black text-black tracking-tight">
+                          {/* Compact Top Row: Project Name + Edit/Delete */}
+                          <div className="flex items-center justify-between gap-1.5">
+                            <h4 className="text-xs font-bold text-black truncate">
                               {movement.projectName}
                             </h4>
-                            {isOnboarded && movement.projectType && (
-                              <span className="text-[10px] px-2 py-0.5 rounded bg-zinc-100 text-zinc-700 border border-zinc-200 font-semibold">
-                                {movement.projectType === 'branding' ? 'Branding' : 'Social Media'}
-                              </span>
-                            )}
+                            <div className="flex items-center gap-0.5 shrink-0">
+                              <button
+                                id={`edit-client-${movement.id}`}
+                                onClick={() => {
+                                  onRequireAdminAuth(() => onEditClient(movement));
+                                }}
+                                title="Edit Record"
+                                className="p-1 text-zinc-400 hover:text-orange-600 hover:bg-orange-50 rounded transition-colors cursor-pointer"
+                              >
+                                <Edit2 className="w-3 h-3" />
+                              </button>
+                              <button
+                                id={`delete-client-${movement.id}`}
+                                onClick={() => {
+                                  onRequireAdminAuth(() => onDeleteClient(movement.id));
+                                }}
+                                title="Delete Record"
+                                className="p-1 text-zinc-400 hover:text-pink-600 hover:bg-pink-50 rounded transition-colors cursor-pointer"
+                              >
+                                <Trash2 className="w-3 h-3" />
+                              </button>
+                            </div>
                           </div>
 
-                          {/* REQUIRED FIELD DISPLAY 1: FOR ONBOARDED CLIENTS -> TYPE OF BRAND */}
-                          {isOnboarded && (
-                            <div className="my-2.5 p-3 rounded-lg bg-emerald-50/70 border border-emerald-200">
-                              <div className="flex items-center gap-1.5 text-xs font-bold text-emerald-900 mb-0.5">
-                                <Sparkles className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                                <span className="uppercase tracking-wider text-[10px] text-emerald-800 font-black">
-                                  Type of Brand:
-                                </span>
-                              </div>
-                              <p className="text-xs font-bold text-emerald-950 pl-5">
-                                {movement.brandType || 'Brand Classification Pending'}
-                              </p>
-                            </div>
-                          )}
-
-                          {/* REQUIRED FIELD DISPLAY 2: FOR EXIT CLIENTS -> REASON FOR EXIT */}
+                          {/* Exit Reason (only for Exit clients, compact) */}
                           {!isOnboarded && (
-                            <div className="my-2.5 p-3 rounded-lg bg-pink-50/70 border border-pink-200">
-                              <div className="flex items-center gap-1.5 text-xs font-bold text-pink-900 mb-0.5">
-                                <AlertCircle className="w-3.5 h-3.5 text-pink-600 shrink-0" />
-                                <span className="uppercase tracking-wider text-[10px] text-pink-800 font-black">
-                                  Reason for Exit:
-                                </span>
-                              </div>
-                              <p className="text-xs font-medium text-pink-950 pl-5">
-                                {movement.exitReason || 'No specific exit reason recorded'}
-                              </p>
-                            </div>
+                            <p className="text-[11px] text-pink-900 bg-pink-50/70 border border-pink-100 rounded px-2 py-1 mt-1.5 line-clamp-2 flex items-start gap-1">
+                              <AlertCircle className="w-3 h-3 text-pink-600 shrink-0 mt-0.5" />
+                              <span>{movement.exitReason || 'No exit reason recorded'}</span>
+                            </p>
                           )}
 
-                          {/* Notes if present */}
+                          {/* Optional 1-line note */}
                           {movement.notes && (
-                            <p className="text-xs text-zinc-600 mt-2 line-clamp-2 italic bg-zinc-50 p-2 rounded-lg border border-zinc-200">
-                              "{movement.notes}"
+                            <p className="text-[11px] text-zinc-500 mt-1 truncate italic">
+                              {movement.notes}
                             </p>
                           )}
                         </div>
 
-                        {/* Card Footer: Admin in charge and Action buttons */}
-                        <div className="flex items-center justify-between pt-3 mt-3 border-t border-zinc-200 text-xs">
-                          <div className="flex items-center gap-2">
+                        {/* Compact Single-Line Footer: Admin + Type/Date */}
+                        <div className="flex items-center justify-between gap-2 mt-2 pt-1.5 border-t border-zinc-100 text-[10px]">
+                          <div className="flex items-center gap-1.5 min-w-0">
                             {admin ? (
-                              <div className="flex items-center gap-1.5">
+                              <>
                                 <span
-                                  className="w-2.5 h-2.5 rounded-full"
+                                  className="w-2 h-2 rounded-full shrink-0"
                                   style={{ backgroundColor: admin.color }}
                                 />
-                                <span className="text-black font-bold">{admin.name}</span>
-                                <span className="text-zinc-500 text-[10px]">({admin.department.split('&')[0].trim()})</span>
-                              </div>
+                                <span className="text-zinc-800 font-semibold truncate">
+                                  {admin.name}
+                                </span>
+                              </>
                             ) : (
-                              <span className="text-zinc-400 text-xs italic">Unassigned admin</span>
+                              <span className="text-zinc-400 italic truncate">Unassigned</span>
                             )}
                           </div>
 
-                          <div className="flex items-center gap-1">
-                            <button
-                              id={`edit-client-${movement.id}`}
-                              onClick={() => {
-                                onRequireAdminAuth(() => onEditClient(movement));
-                              }}
-                              title="Edit Record"
-                              className="p-1.5 text-zinc-500 hover:text-orange-600 hover:bg-orange-50 rounded-lg transition-colors cursor-pointer"
-                            >
-                              <Edit2 className="w-3.5 h-3.5" />
-                            </button>
-                            <button
-                              id={`delete-client-${movement.id}`}
-                              onClick={() => {
-                                onRequireAdminAuth(() => onDeleteClient(movement.id));
-                              }}
-                              title="Delete Record"
-                              className="p-1.5 text-zinc-500 hover:text-pink-600 hover:bg-pink-50 rounded-lg transition-colors cursor-pointer"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
+                          <span className="text-zinc-500 tabular-nums shrink-0">
+                            {isOnboarded && movement.projectType
+                              ? `${movement.projectType === 'branding' ? 'Branding' : 'Social'} · `
+                              : ''}
+                            {formatDateLabel(movement.date)}
+                          </span>
                         </div>
                       </div>
                     );
-                  })}
-                </div>
+                  };
+
+                  return (
+                    <div className="space-y-4">
+                      {/* Subsection 1: Onboarding Projects */}
+                      {monthOnboarded.length > 0 && (
+                        <div
+                          id={`month-onboarded-section-${group.month}`}
+                          className="space-y-2.5"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-2 text-xs font-bold text-emerald-800">
+                              <UserCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                              <span>Onboarding Projects</span>
+                              <span className="text-zinc-400">·</span>
+                              <span className="tabular-nums text-emerald-700">
+                                {monthOnboarded.length}
+                              </span>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                onRequireAdminAuth(() =>
+                                  onOpenAddClient('onboarded', group.month)
+                                )
+                              }
+                              className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 hover:text-emerald-900 cursor-pointer"
+                            >
+                              <Plus className="w-3 h-3" />
+                              <span>Add Onboarded</span>
+                            </button>
+                          </div>
+
+                          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                            {monthOnboarded.map(renderMovementCard)}
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Subsection 2: Exit Projects (Separated by hairline divider & spacing) */}
+                      {monthExit.length > 0 && (
+                        <div
+                          id={`month-exit-section-${group.month}`}
+                          className={`space-y-2.5 ${
+                            monthOnboarded.length > 0
+                              ? 'pt-4 border-t border-zinc-200'
+                              : ''
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-2 text-xs font-bold text-pink-800">
+                              <UserMinus className="w-3.5 h-3.5 text-pink-600 shrink-0" />
+                              <span>Exit Projects</span>
+                              <span className="text-zinc-400">·</span>
+                              <span className="tabular-nums text-pink-700">
+                                {monthExit.length}
+                              </span>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                onRequireAdminAuth(() =>
+                                  onOpenAddClient('exit', group.month)
+                                )
+                              }
+                              className="inline-flex items-center gap-1 text-[11px] font-bold text-pink-700 hover:text-pink-900 cursor-pointer"
+                            >
+                              <Plus className="w-3 h-3" />
+                              <span>Add Exit</span>
+                            </button>
+                          </div>
+
+                          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                            {monthExit.map(renderMovementCard)}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
               </div>
             );
           })}

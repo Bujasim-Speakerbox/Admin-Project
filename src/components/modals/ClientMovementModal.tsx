@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { X, UserCheck, UserMinus, Sparkles, AlertCircle } from 'lucide-react';
+import { X, UserCheck, UserMinus, AlertCircle } from 'lucide-react';
 import { Admin, Project, ClientMovement, ClientMovementType, ProjectType } from '../../types';
 
 interface ClientMovementModalProps {
@@ -12,20 +12,6 @@ interface ClientMovementModalProps {
   defaultClientType?: ClientMovementType;
   defaultMonth?: string;
 }
-
-const BRAND_TYPE_SUGGESTIONS = [
-  'Luxury Fashion & Apparel',
-  'Specialty Food & Beverage',
-  'D2C Clean Skincare',
-  'Tech & SaaS Platform',
-  'Clean Energy & EV Mobility',
-  'High-End Real Estate',
-  'Fitness & Activewear',
-  'Hospitality & Gourmet Dining',
-  'FinTech & Banking',
-  'Home Decor & Architecture',
-  'FMCG Retail Brand',
-];
 
 const EXIT_REASON_SUGGESTIONS = [
   'Campaign duration completed & goals achieved',
@@ -54,7 +40,6 @@ export const ClientMovementModal: React.FC<ClientMovementModalProps> = ({
   const [adminId, setAdminId] = useState('');
   const [month, setMonth] = useState('');
   const [date, setDate] = useState('');
-  const [brandType, setBrandType] = useState('');
   const [projectType, setProjectType] = useState<ProjectType>('social_media');
   const [exitReason, setExitReason] = useState('');
   const [notes, setNotes] = useState('');
@@ -67,7 +52,6 @@ export const ClientMovementModal: React.FC<ClientMovementModalProps> = ({
       setAdminId(initialMovement.adminId || admins[0]?.id || '');
       setMonth(initialMovement.month);
       setDate(initialMovement.date);
-      setBrandType(initialMovement.brandType || '');
       setProjectType(initialMovement.projectType || 'social_media');
       setExitReason(initialMovement.exitReason || '');
       setNotes(initialMovement.notes || '');
@@ -80,7 +64,6 @@ export const ClientMovementModal: React.FC<ClientMovementModalProps> = ({
       setAdminId(admins[0]?.id || '');
       setMonth(currentMonth);
       setDate(today);
-      setBrandType('');
       setProjectType('social_media');
       setExitReason('');
       setNotes('');
@@ -103,9 +86,6 @@ export const ClientMovementModal: React.FC<ClientMovementModalProps> = ({
       setProjectName(found.name);
       if (found.adminId) setAdminId(found.adminId);
       if (found.projectType) setProjectType(found.projectType);
-      if (found.category && !brandType) {
-        setBrandType(found.category);
-      }
     }
   };
 
@@ -115,9 +95,6 @@ export const ClientMovementModal: React.FC<ClientMovementModalProps> = ({
     e.preventDefault();
     if (!projectName.trim()) return;
 
-    if (clientType === 'onboarded' && !brandType.trim()) {
-      return;
-    }
     if (clientType === 'exit' && !exitReason.trim()) {
       return;
     }
@@ -130,7 +107,6 @@ export const ClientMovementModal: React.FC<ClientMovementModalProps> = ({
       adminId: adminId || undefined,
       month: month || date.substring(0, 7),
       date: date || new Date().toISOString().split('T')[0],
-      brandType: clientType === 'onboarded' ? brandType.trim() : undefined,
       projectType: clientType === 'onboarded' ? projectType : undefined,
       exitReason: clientType === 'exit' ? exitReason.trim() : undefined,
       notes: notes.trim() || undefined,
@@ -164,7 +140,7 @@ export const ClientMovementModal: React.FC<ClientMovementModalProps> = ({
               </h2>
               <p className="text-xs text-zinc-500">
                 {clientType === 'onboarded'
-                  ? 'Track new client project and brand classification'
+                  ? 'Track new client project and engagement type'
                   : 'Record client departure and exit reason for analysis'}
               </p>
             </div>
@@ -252,59 +228,20 @@ export const ClientMovementModal: React.FC<ClientMovementModalProps> = ({
             />
           </div>
 
-          {/* ONBOARDED CLIENT FIELD: Type of Brand */}
+          {/* ONBOARDED CLIENT FIELD: Project Engagement Type */}
           {clientType === 'onboarded' && (
-            <div className="p-3.5 bg-emerald-50/70 border border-emerald-200 rounded-xl space-y-2.5">
-              <div className="flex items-center justify-between">
-                <label className="block text-xs font-bold text-emerald-900 uppercase tracking-wider">
-                  Type of Brand *
-                </label>
-                <span className="text-[10px] text-emerald-700 font-bold flex items-center gap-1">
-                  <Sparkles className="w-3 h-3" /> Required for Onboarded
-                </span>
-              </div>
-              <input
-                id="client-brand-type-input"
-                type="text"
-                required
-                value={brandType}
-                onChange={(e) => setBrandType(e.target.value)}
-                placeholder="e.g. Luxury Gourmet, Clean D2C Skincare, EV Mobility..."
-                className="w-full px-3 py-2 text-sm bg-white border border-emerald-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 text-black placeholder-zinc-400 font-semibold"
-              />
-              <div>
-                <p className="text-[10px] text-zinc-500 mb-1.5 font-bold uppercase">Quick Suggestions:</p>
-                <div className="flex flex-wrap gap-1.5">
-                  {BRAND_TYPE_SUGGESTIONS.slice(0, 6).map((cat) => (
-                    <button
-                      key={cat}
-                      type="button"
-                      onClick={() => setBrandType(cat)}
-                      className={`text-[10px] px-2 py-0.5 rounded-md border transition-colors cursor-pointer ${
-                        brandType === cat
-                          ? 'bg-emerald-600 text-white border-emerald-600 font-bold'
-                          : 'bg-white text-zinc-700 border-zinc-300 hover:border-emerald-400'
-                      }`}
-                    >
-                      {cat}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="pt-2">
-                <label className="block text-[11px] font-bold text-black uppercase tracking-wider mb-1">
-                  Project Engagement Type
-                </label>
-                <select
-                  value={projectType}
-                  onChange={(e) => setProjectType(e.target.value as ProjectType)}
-                  className="w-full px-3 py-2 text-xs bg-white border border-zinc-300 rounded-lg text-black font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer"
-                >
-                  <option value="social_media">Social Media Retainer</option>
-                  <option value="branding">Branding / One-time Project</option>
-                </select>
-              </div>
+            <div className="p-3 bg-emerald-50/60 border border-emerald-200 rounded-xl">
+              <label className="block text-xs font-bold text-emerald-900 uppercase tracking-wider mb-1.5">
+                Project Engagement Type
+              </label>
+              <select
+                value={projectType}
+                onChange={(e) => setProjectType(e.target.value as ProjectType)}
+                className="w-full px-3 py-2 text-xs bg-white border border-emerald-200 rounded-lg text-black font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer"
+              >
+                <option value="social_media">Social Media Retainer</option>
+                <option value="branding">Branding / One-time Project</option>
+              </select>
             </div>
           )}
 

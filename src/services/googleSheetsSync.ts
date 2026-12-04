@@ -10,6 +10,7 @@ import {
   ProjectPriority,
   ProjectStatus,
   ProjectType,
+  TeamMember,
 } from '../types';
 import {
   DEFAULT_ADMIN_PASSCODE,
@@ -22,6 +23,7 @@ export const SHEET_TABS = {
   DESIGNERS: 'Designers',
   MOVEMENTS: 'ClientMovements',
   DEVICES: 'DeviceAllocations',
+  TEAM: 'TeamDetails',
   SETTINGS: 'Settings',
 } as const;
 
@@ -31,6 +33,7 @@ export const REQUIRED_TAB_NAMES = [
   SHEET_TABS.DESIGNERS,
   SHEET_TABS.MOVEMENTS,
   SHEET_TABS.DEVICES,
+  SHEET_TABS.TEAM,
   SHEET_TABS.SETTINGS,
 ] as const;
 
@@ -90,6 +93,16 @@ export const TAB_HEADERS: Record<string, string[]> = {
     'notes',
     'createdAt',
   ],
+  [SHEET_TABS.TEAM]: [
+    'id',
+    'name',
+    'designation',
+    'contactPersonal',
+    'contactOffice',
+    'mailId',
+    'address',
+    'createdAt',
+  ],
   [SHEET_TABS.SETTINGS]: ['key', 'value'],
 };
 
@@ -99,6 +112,7 @@ export interface WorkspaceSheetData {
   designers: Designer[];
   movements: ClientMovement[];
   devices: DeviceAllocation[];
+  teamMembers: TeamMember[];
   passcode: string;
   username: string;
 }
@@ -139,7 +153,7 @@ function serializeProjects(projects: Project[]): string[][] {
       p.adminId || '',
       p.designerId || '',
       p.status || 'Active',
-      p.priority || 'Medium',
+      p.priority || 'Execution',
       p.projectType || 'social_media',
       p.billingCycle || '1 to 30 or 31',
       p.category || '',
@@ -208,6 +222,22 @@ function serializeDevices(devices: DeviceAllocation[]): string[][] {
   ];
 }
 
+function serializeTeamMembers(teamMembers: TeamMember[]): string[][] {
+  return [
+    TAB_HEADERS[SHEET_TABS.TEAM],
+    ...teamMembers.map((member) => [
+      member.id || '',
+      member.name || '',
+      member.designation || '',
+      member.contactPersonal || '',
+      member.contactOffice || '',
+      member.mailId || '',
+      member.address || '',
+      member.createdAt || new Date().toISOString(),
+    ]),
+  ];
+}
+
 function serializeSettings(passcode: string, username: string): string[][] {
   return [
     TAB_HEADERS[SHEET_TABS.SETTINGS],
@@ -249,7 +279,12 @@ function parseAdmins(values?: string[][]): Admin[] {
 
 function parseProjects(values?: string[][]): Project[] {
   const validStatuses: ProjectStatus[] = ['Active', 'In Progress', 'On Hold', 'Completed'];
-  const validPriorities: ProjectPriority[] = ['High', 'Medium', 'Low'];
+  const validPartnerships: ProjectPriority[] = [
+    'Execution',
+    'Content',
+    'Strategic',
+    'Leadership',
+  ];
   const validTypes: ProjectType[] = ['social_media', 'branding'];
   const validCycles: BillingCycle[] = [
     '1 to 30 or 31',
@@ -259,6 +294,16 @@ function parseProjects(values?: string[][]): Project[] {
     '20 to 20',
     '25 to 25',
   ];
+
+  const normalizePartnership = (val: string): ProjectPriority => {
+    if (validPartnerships.includes(val as ProjectPriority)) {
+      return val as ProjectPriority;
+    }
+    if (val === 'Leadership Partnership' || val === 'High') return 'Leadership';
+    if (val === 'Strategic Partnership' || val === 'Medium') return 'Strategic';
+    if (val === 'Content Partnership') return 'Content';
+    return 'Execution';
+  };
 
   return rowsToObjects(values)
     .filter((r) => r.id || r.name)
@@ -270,9 +315,7 @@ function parseProjects(values?: string[][]): Project[] {
       status: validStatuses.includes(r.status as ProjectStatus)
         ? (r.status as ProjectStatus)
         : 'Active',
-      priority: validPriorities.includes(r.priority as ProjectPriority)
-        ? (r.priority as ProjectPriority)
-        : 'Medium',
+      priority: normalizePartnership(r.priority),
       projectType: validTypes.includes(r.projectType as ProjectType)
         ? (r.projectType as ProjectType)
         : 'social_media',
@@ -367,6 +410,21 @@ function parseDevices(values?: string[][]): DeviceAllocation[] {
         : 'Active',
       allocatedDate: r.allocatedDate || '',
       notes: r.notes || undefined,
+      createdAt: r.createdAt || new Date().toISOString(),
+    }));
+}
+
+function parseTeamMembers(values?: string[][]): TeamMember[] {
+  return rowsToObjects(values)
+    .filter((r) => r.id || r.name)
+    .map((r, i) => ({
+      id: r.id || `team-${i + 1}`,
+      name: r.name || '',
+      designation: r.designation || '',
+      contactPersonal: r.contactPersonal || '',
+      contactOffice: r.contactOffice || '',
+      mailId: r.mailId || '',
+      address: r.address || '',
       createdAt: r.createdAt || new Date().toISOString(),
     }));
 }
@@ -476,6 +534,9 @@ export async function loadWorkspaceFromWebApp(webAppUrl: string): Promise<{
   if (!missingTabs.includes(SHEET_TABS.DEVICES) && Array.isArray(tables[SHEET_TABS.DEVICES])) {
     data.devices = parseDevices(tables[SHEET_TABS.DEVICES]);
   }
+  if (!missingTabs.includes(SHEET_TABS.TEAM) && Array.isArray(tables[SHEET_TABS.TEAM])) {
+    data.teamMembers = parseTeamMembers(tables[SHEET_TABS.TEAM]);
+  }
   if (!missingTabs.includes(SHEET_TABS.SETTINGS) && tables[SHEET_TABS.SETTINGS]?.length) {
     const settings = parseSettings(tables[SHEET_TABS.SETTINGS]);
     if (settings.passcode) data.passcode = settings.passcode;
@@ -568,6 +629,17 @@ export async function writeDevicesToSheet(
   });
 }
 
+export async function writeTeamMembersToSheet(
+  webAppUrl: string,
+  teamMembers: TeamMember[]
+) {
+  await postToAppsScript(webAppUrl, {
+    action: 'writeTab',
+    tabName: SHEET_TABS.TEAM,
+    rows: serializeTeamMembers(teamMembers),
+  });
+}
+
 export async function writePasscodeToSheet(
   webAppUrl: string,
   passcode: string,
@@ -592,6 +664,7 @@ export async function syncAllDataToSheet(
       { tabName: SHEET_TABS.DESIGNERS, rows: serializeDesigners(data.designers) },
       { tabName: SHEET_TABS.MOVEMENTS, rows: serializeMovements(data.movements) },
       { tabName: SHEET_TABS.DEVICES, rows: serializeDevices(data.devices) },
+      { tabName: SHEET_TABS.TEAM, rows: serializeTeamMembers(data.teamMembers) },
       {
         tabName: SHEET_TABS.SETTINGS,
         rows: serializeSettings(data.passcode, data.username),
@@ -611,6 +684,7 @@ export async function clearAllDataInSheet(
     designers: [],
     movements: [],
     devices: [],
+    teamMembers: [],
     passcode,
     username,
   });

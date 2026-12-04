@@ -9,6 +9,7 @@ import {
   writeDesignersToSheet,
   writeMovementsToSheet,
   writeDevicesToSheet,
+  writeTeamMembersToSheet,
   writePasscodeToSheet,
   syncAllDataToSheet,
   clearAllDataInSheet,
@@ -24,11 +25,13 @@ import { AdminKanbanBoard } from './components/AdminKanbanBoard';
 import { ProjectsView } from './components/ProjectsView';
 import { ClientMovementView } from './components/ClientMovementView';
 import { DeviceAllocationView } from './components/DeviceAllocationView';
+import { TeamDetailsView } from './components/TeamDetailsView';
 import { AdminModal } from './components/modals/AdminModal';
 import { ProjectModal } from './components/modals/ProjectModal';
 import { DesignerModal } from './components/modals/DesignerModal';
 import { ClientMovementModal } from './components/modals/ClientMovementModal';
 import { DeviceModal } from './components/modals/DeviceModal';
+import { TeamMemberModal } from './components/modals/TeamMemberModal';
 import { AdminLoginModal } from './components/modals/AdminLoginModal';
 import { ChangePasswordModal } from './components/modals/ChangePasswordModal';
 import { ConfirmDeleteModal } from './components/modals/ConfirmDeleteModal';
@@ -38,8 +41,8 @@ import {
 } from './components/modals/GoogleSheetsModal';
 import { SectionLockScreen } from './components/SectionLockScreen';
 import { AdminDesignerAllotment } from './components/AdminDesignerAllotment';
-import { ActiveTab, Admin, Project, ProjectStatus, Designer, ProjectType, ClientMovement, ClientMovementType, DeviceAllocation } from './types';
-import { INITIAL_ADMINS, INITIAL_PROJECTS, INITIAL_DESIGNERS, INITIAL_CLIENT_MOVEMENTS, INITIAL_DEVICES } from './data/initialData';
+import { ActiveTab, Admin, Project, ProjectStatus, Designer, ProjectType, ClientMovement, ClientMovementType, DeviceAllocation, TeamMember } from './types';
+import { INITIAL_ADMINS, INITIAL_PROJECTS, INITIAL_DESIGNERS, INITIAL_CLIENT_MOVEMENTS, INITIAL_DEVICES, INITIAL_TEAM_MEMBERS } from './data/initialData';
 import { FolderKanban, UserPlus, Columns, Rows, FileSpreadsheet, AlertCircle, X, Code2 } from 'lucide-react';
 
 const STORAGE_KEYS = {
@@ -48,6 +51,7 @@ const STORAGE_KEYS = {
   DESIGNERS: 'admin_portal_designers_v1',
   MOVEMENTS: 'admin_portal_movements_v1',
   DEVICES: 'admin_portal_devices_v1',
+  TEAM_MEMBERS: 'admin_portal_team_members_v1',
   AUTH: 'admin_portal_auth_v1',
   PASSWORD: 'admin_portal_password_v1',
   USERNAME: 'admin_portal_username_v1',
@@ -63,6 +67,7 @@ function ensureCleanSlateMigration() {
     localStorage.removeItem(STORAGE_KEYS.DESIGNERS);
     localStorage.removeItem(STORAGE_KEYS.MOVEMENTS);
     localStorage.removeItem(STORAGE_KEYS.DEVICES);
+    localStorage.removeItem(STORAGE_KEYS.TEAM_MEMBERS);
     localStorage.setItem(STORAGE_KEYS.CLEAN_SLATE, 'true');
   }
 }
@@ -196,6 +201,14 @@ export default function App() {
     return INITIAL_DEVICES;
   });
 
+  const [teamMembers, setTeamMembers] = useState<TeamMember[]>(() => {
+    const saved = localStorage.getItem(STORAGE_KEYS.TEAM_MEMBERS);
+    if (saved) {
+      try { return JSON.parse(saved); } catch (e) { console.error(e); }
+    }
+    return INITIAL_TEAM_MEMBERS;
+  });
+
   // Save to LocalStorage
   useEffect(() => {
     localStorage.setItem(STORAGE_KEYS.ADMINS, JSON.stringify(admins));
@@ -218,6 +231,10 @@ export default function App() {
   }, [devices]);
 
   useEffect(() => {
+    localStorage.setItem(STORAGE_KEYS.TEAM_MEMBERS, JSON.stringify(teamMembers));
+  }, [teamMembers]);
+
+  useEffect(() => {
     localStorage.setItem(STORAGE_KEYS.AUTH, isAdminLoggedIn ? 'true' : 'false');
   }, [isAdminLoggedIn]);
 
@@ -228,6 +245,7 @@ export default function App() {
     designers,
     movements,
     devices,
+    teamMembers,
     passcode: adminPassword,
     username: adminUsername,
   });
@@ -237,6 +255,7 @@ export default function App() {
     designers,
     movements,
     devices,
+    teamMembers,
     passcode: adminPassword,
     username: adminUsername,
   };
@@ -272,6 +291,7 @@ export default function App() {
         if (data.designers !== undefined) setDesigners(data.designers);
         if (data.movements !== undefined) setMovements(data.movements);
         if (data.devices !== undefined) setDevices(data.devices);
+        if (data.teamMembers !== undefined) setTeamMembers(data.teamMembers);
         if (data.passcode) {
           setAdminPassword(data.passcode);
           localStorage.setItem(STORAGE_KEYS.PASSWORD, data.passcode);
@@ -374,6 +394,10 @@ export default function App() {
   const [editingDevice, setEditingDevice] = useState<DeviceAllocation | null>(null);
   const [defaultDeviceAdminId, setDefaultDeviceAdminId] = useState<string | undefined>();
 
+  // Team Member Modal State
+  const [isTeamModalOpen, setIsTeamModalOpen] = useState(false);
+  const [editingTeamMember, setEditingTeamMember] = useState<TeamMember | null>(null);
+
   // Delete Confirmation Modal State
   const [deleteModalConfig, setDeleteModalConfig] = useState<{
     isOpen: boolean;
@@ -399,6 +423,7 @@ export default function App() {
       isDesignerModalOpen ||
       isClientModalOpen ||
       isDeviceModalOpen ||
+      isTeamModalOpen ||
       deleteModalConfig.isOpen ||
       isChangePasswordModalOpen
     ) {
@@ -420,6 +445,7 @@ export default function App() {
     isDesignerModalOpen,
     isClientModalOpen,
     isDeviceModalOpen,
+    isTeamModalOpen,
     deleteModalConfig.isOpen,
     isChangePasswordModalOpen,
     refreshFromGoogleSheet,
@@ -780,6 +806,72 @@ export default function App() {
     });
   };
 
+  // --- CRUD Operations for Team Details ---
+  const handleOpenAddTeamMember = () => {
+    requireAdminAuth(() => {
+      setEditingTeamMember(null);
+      setIsTeamModalOpen(true);
+    });
+  };
+
+  const handleEditTeamMember = (member: TeamMember) => {
+    requireAdminAuth(() => {
+      setEditingTeamMember(member);
+      setIsTeamModalOpen(true);
+    });
+  };
+
+  const handleSaveTeamMember = (
+    memberData: Omit<TeamMember, 'id' | 'createdAt'> & { id?: string }
+  ) => {
+    let nextMembers: TeamMember[];
+    if (memberData.id) {
+      nextMembers = teamMembers.map((m) =>
+        m.id === memberData.id ? { ...m, ...memberData } : m
+      );
+    } else {
+      const targetMember: TeamMember = {
+        ...memberData,
+        id: `team-${Date.now()}`,
+        createdAt: new Date().toISOString(),
+      };
+      nextMembers = [targetMember, ...teamMembers];
+    }
+
+    setTeamMembers(nextMembers);
+    if (isSheetWriteReady) {
+      runSheetWrite(
+        writeTeamMembersToSheet(webAppUrl, nextMembers),
+        'saving team member'
+      );
+    }
+  };
+
+  const handleDeleteTeamMember = (memberId: string) => {
+    requireAdminAuth(() => {
+      const target = teamMembers.find((m) => m.id === memberId);
+      if (!target) return;
+      setDeleteModalConfig({
+        isOpen: true,
+        title: `Remove "${target.name}" from Team Details?`,
+        description: `Are you sure you want to delete ${target.name} (${target.designation}) from Team Details?`,
+        sheetImpactNote: isSheetWriteReady
+          ? `This will also remove this row from the "${SHEET_TABS.TEAM}" tab in Google Sheet "${spreadsheetTitle}".`
+          : undefined,
+        onConfirm: () => {
+          const nextMembers = teamMembers.filter((m) => m.id !== memberId);
+          setTeamMembers(nextMembers);
+          if (isSheetWriteReady) {
+            runSheetWrite(
+              writeTeamMembersToSheet(webAppUrl, nextMembers),
+              'deleting team member'
+            );
+          }
+        },
+      });
+    });
+  };
+
   // Clear all data in every section (and connected Google Sheet while keeping Settings)
   const handleClearAllData = () => {
     requireAdminAuth(() => {
@@ -787,9 +879,9 @@ export default function App() {
         isOpen: true,
         title: 'Clear All App & Sheet Data?',
         description:
-          'This will clear all admins, projects, designer allotments, client movements, and device allocations so every section starts empty for fresh data entry.',
+          'This will clear all admins, projects, designer allotments, client movements, device allocations, and team details so every section starts empty for fresh data entry.',
         sheetImpactNote: isSheetWriteReady
-          ? `This will also clear all data rows in Google Sheet "${spreadsheetTitle}" (Admins, Projects, Designers, ClientMovements, DeviceAllocations) while keeping your Settings passcode.`
+          ? `This will also clear all data rows in Google Sheet "${spreadsheetTitle}" (Admins, Projects, Designers, ClientMovements, DeviceAllocations, TeamDetails) while keeping your Settings passcode.`
           : undefined,
         onConfirm: () => {
           setAdmins([]);
@@ -797,11 +889,13 @@ export default function App() {
           setDesigners([]);
           setMovements([]);
           setDevices([]);
+          setTeamMembers([]);
           localStorage.removeItem(STORAGE_KEYS.ADMINS);
           localStorage.removeItem(STORAGE_KEYS.PROJECTS);
           localStorage.removeItem(STORAGE_KEYS.DESIGNERS);
           localStorage.removeItem(STORAGE_KEYS.MOVEMENTS);
           localStorage.removeItem(STORAGE_KEYS.DEVICES);
+          localStorage.removeItem(STORAGE_KEYS.TEAM_MEMBERS);
           localStorage.setItem(STORAGE_KEYS.CLEAN_SLATE, 'true');
           if (isSheetWriteReady) {
             runSheetWrite(
@@ -844,6 +938,7 @@ export default function App() {
         onOpenAddProject={() => handleOpenAddProject()}
         onOpenAddClient={() => handleOpenAddClient()}
         onOpenAddDevice={() => handleOpenAddDevice()}
+        onOpenAddTeamMember={handleOpenAddTeamMember}
         onClearAllData={handleClearAllData}
         onOpenChangePassword={() => setIsChangePasswordModalOpen(true)}
         sheetStatus={sheetStatus}
@@ -924,8 +1019,10 @@ export default function App() {
           </div>
         )}
 
-        {/* Statistics Bar */}
-        <StatsBar admins={admins} projects={projects} />
+        {/* Statistics Bar (shown only in Admins & Assignments and All Projects Directory) */}
+        {(activeTab === 'admins' || activeTab === 'projects') && (
+          <StatsBar admins={admins} projects={projects} />
+        )}
 
         {/* Tab 1: Admins Overview & Assignments */}
         {activeTab === 'admins' && (
@@ -933,14 +1030,14 @@ export default function App() {
             <div className="flex items-center justify-between flex-wrap gap-4">
               <div>
                 <h2 className="text-xl font-black text-black">Admins Column Board</h2>
-                <p className="text-xs font-medium text-zinc-600">
+                <p className="text-xs font-medium text-zinc-600 mt-0.5">
                   Social media and Branding / One-time projects structured per admin column.
                 </p>
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-3">
                 {/* View Switcher Toggle */}
-                <div className="flex items-center bg-zinc-100 border border-zinc-200 p-1 rounded-xl shadow-xs">
+                <div className="flex items-center bg-zinc-100 border border-zinc-200 p-1 rounded-xl shadow-2xs">
                   <button
                     id="switch-view-kanban-btn"
                     onClick={() => setAdminViewMode('kanban')}
@@ -970,7 +1067,7 @@ export default function App() {
                 <button
                   id="add-admin-main-btn"
                   onClick={handleOpenAddAdmin}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-white bg-gradient-to-r from-orange-500 to-orange-600 hover:from-orange-600 hover:to-orange-700 rounded-xl shadow-md shadow-orange-500/20 transition-all cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-white bg-gradient-to-r from-orange-500 to-orange-600 hover:from-orange-600 hover:to-orange-700 rounded-xl shadow-xs transition-all cursor-pointer"
                 >
                   <UserPlus className="w-4 h-4" />
                   <span>Add Admin</span>
@@ -983,13 +1080,13 @@ export default function App() {
                 <div className="bg-zinc-50 rounded-2xl border border-dashed border-zinc-300 p-12 text-center">
                   <FolderKanban className="w-10 h-10 text-orange-400 mx-auto mb-3" />
                   <h3 className="text-base font-bold text-zinc-900 mb-1">No Admins Added Yet</h3>
-                  <p className="text-xs text-zinc-600 max-w-sm mx-auto mb-4">
+                  <p className="text-sm text-zinc-600 max-w-sm mx-auto mb-5">
                     Create your first Admin column to start adding Social Media and Branding projects.
                   </p>
                   <button
                     id="add-first-admin-btn"
                     onClick={handleOpenAddAdmin}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-white bg-gradient-to-r from-orange-500 to-orange-600 hover:from-orange-600 hover:to-orange-700 rounded-xl shadow-sm transition-all cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-white bg-gradient-to-r from-orange-500 to-orange-600 hover:from-orange-600 hover:to-orange-700 rounded-xl shadow-xs transition-all cursor-pointer"
                   >
                     <UserPlus className="w-4 h-4" />
                     <span>Add First Admin</span>
@@ -999,12 +1096,12 @@ export default function App() {
                 <div className="bg-zinc-50 rounded-2xl border border-zinc-200 p-12 text-center">
                   <FolderKanban className="w-10 h-10 text-zinc-400 mx-auto mb-3" />
                   <h3 className="text-base font-bold text-zinc-900 mb-1">No Admins Found</h3>
-                  <p className="text-xs text-zinc-600 max-w-sm mx-auto mb-4">
+                  <p className="text-sm text-zinc-600 max-w-sm mx-auto mb-4">
                     No admins match your search term &quot;{searchQuery}&quot;.
                   </p>
                   <button
                     onClick={() => setSearchQuery('')}
-                    className="px-3.5 py-1.5 text-xs font-bold text-orange-700 bg-orange-50 hover:bg-orange-100 border border-orange-200 rounded-xl transition-colors cursor-pointer"
+                    className="px-4 py-2 text-xs font-bold text-orange-700 bg-orange-50 hover:bg-orange-100 border border-orange-200 rounded-xl transition-colors cursor-pointer"
                   >
                     Clear Search
                   </button>
@@ -1018,11 +1115,11 @@ export default function App() {
                     <div>
                       <div className="flex items-center gap-2">
                         <h3 className="text-base font-black text-black">Social Media Projects</h3>
-                        <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-orange-50 text-orange-700 border border-orange-200">
+                        <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-orange-50 text-orange-700 border border-orange-200">
                           {projects.filter((p) => p.projectType !== 'branding').length} Projects
                         </span>
                       </div>
-                      <p className="text-xs font-medium text-zinc-600">
+                      <p className="text-xs font-medium text-zinc-600 mt-0.5">
                         Active social media retainer client accounts per admin.
                       </p>
                     </div>
@@ -1070,11 +1167,11 @@ export default function App() {
                     <div>
                       <div className="flex items-center gap-2">
                         <h3 className="text-base font-black text-black">Branding / One-time Projects</h3>
-                        <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-pink-50 text-pink-700 border border-pink-200">
+                        <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-pink-50 text-pink-700 border border-pink-200">
                           {projects.filter((p) => p.projectType === 'branding').length} Projects
                         </span>
                       </div>
-                      <p className="text-xs font-medium text-zinc-600">
+                      <p className="text-xs font-medium text-zinc-600 mt-0.5">
                         Brand identity, logo design, packaging, and one-time deliverables per admin.
                       </p>
                     </div>
@@ -1188,6 +1285,18 @@ export default function App() {
             />
           )
         )}
+
+        {/* Tab 5: Team Details Directory */}
+        {activeTab === 'team' && (
+          <TeamDetailsView
+            teamMembers={teamMembers}
+            globalSearchQuery={searchQuery}
+            onOpenAddMember={handleOpenAddTeamMember}
+            onEditMember={handleEditTeamMember}
+            onDeleteMember={handleDeleteTeamMember}
+            onRequireAdminAuth={requireAdminAuth}
+          />
+        )}
       </main>
 
       {/* Modals */}
@@ -1235,6 +1344,13 @@ export default function App() {
         initialDevice={editingDevice}
         admins={admins}
         defaultAdminId={defaultDeviceAdminId}
+      />
+
+      <TeamMemberModal
+        isOpen={isTeamModalOpen}
+        onClose={() => setIsTeamModalOpen(false)}
+        onSave={handleSaveTeamMember}
+        initialMember={editingTeamMember}
       />
 
       <AdminLoginModal

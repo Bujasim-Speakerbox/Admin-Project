@@ -15,7 +15,7 @@ function jsonResponse_(payload) {
 }
 
 function getAllSheetData_(ss) {
-  var tabNames = ['Admins', 'Projects', 'Designers', 'ClientMovements', 'DeviceAllocations', 'Settings'];
+  var tabNames = ['Admins', 'Projects', 'Designers', 'ClientMovements', 'DeviceAllocations', 'TeamDetails', 'Settings'];
   var existingSheets = ss.getSheets().map(function(s) { return s.getName(); });
   var missingTabs = tabNames.filter(function(t) { return existingSheets.indexOf(t) === -1; });
   var tables = {};
@@ -69,7 +69,8 @@ function clearAllSheetData() {
     { name: 'Projects', headers: ['id', 'name', 'adminId', 'designerId', 'status', 'priority', 'projectType', 'billingCycle', 'category', 'description', 'startDate', 'endDate', 'dueDate', 'createdAt'] },
     { name: 'Designers', headers: ['id', 'name', 'email', 'role', 'status', 'phone', 'allocatedAdminIds', 'avatarUrl'] },
     { name: 'ClientMovements', headers: ['id', 'clientType', 'projectName', 'projectId', 'adminId', 'month', 'date', 'brandType', 'projectType', 'exitReason', 'notes', 'createdAt'] },
-    { name: 'DeviceAllocations', headers: ['id', 'adminId', 'adminName', 'deviceName', 'simNumber', 'deviceType', 'carrier', 'imeiOrSerial', 'status', 'allocatedDate', 'notes', 'createdAt'] }
+    { name: 'DeviceAllocations', headers: ['id', 'adminId', 'adminName', 'deviceName', 'simNumber', 'deviceType', 'carrier', 'imeiOrSerial', 'status', 'allocatedDate', 'notes', 'createdAt'] },
+    { name: 'TeamDetails', headers: ['id', 'name', 'designation', 'contactPersonal', 'contactOffice', 'mailId', 'address', 'createdAt'] }
   ];
 
   emptyTables.forEach(function(table) {
@@ -179,6 +180,11 @@ function setupAdminProjectManagerSheet() {
     {
       name: 'DeviceAllocations',
       headers: ['id', 'adminId', 'adminName', 'deviceName', 'simNumber', 'deviceType', 'carrier', 'imeiOrSerial', 'status', 'allocatedDate', 'notes', 'createdAt'],
+      rows: []
+    },
+    {
+      name: 'TeamDetails',
+      headers: ['id', 'name', 'designation', 'contactPersonal', 'contactOffice', 'mailId', 'address', 'createdAt'],
       rows: []
     },
     {

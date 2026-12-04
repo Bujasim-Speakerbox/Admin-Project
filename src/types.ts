@@ -1,5 +1,10 @@
 export type ProjectStatus = 'Active' | 'In Progress' | 'On Hold' | 'Completed';
-export type ProjectPriority = 'High' | 'Medium' | 'Low';
+export type ProjectPartnership =
+  | 'Execution'
+  | 'Content'
+  | 'Strategic'
+  | 'Leadership';
+export type ProjectPriority = ProjectPartnership;
 export type ProjectType = 'social_media' | 'branding';
 export type BillingCycle = 
   | '1 to 30 or 31'
@@ -80,4 +85,15 @@ export interface DeviceAllocation {
   createdAt: string;
 }
 
-export type ActiveTab = 'admins' | 'projects' | 'clients' | 'devices';
+export interface TeamMember {
+  id: string;
+  name: string;
+  designation: string;
+  contactPersonal: string;
+  contactOffice: string;
+  mailId: string;
+  address: string;
+  createdAt: string;
+}
+
+export type ActiveTab = 'admins' | 'projects' | 'clients' | 'devices' | 'team';
