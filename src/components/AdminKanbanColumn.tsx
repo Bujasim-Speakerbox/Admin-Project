@@ -5,12 +5,16 @@ import {
   Clock, 
   Edit2, 
   Trash2, 
-  Tag, 
-  AlertCircle,
   ArrowRightLeft,
-  ChevronRight
+  ChevronRight,
+  GripVertical
 } from 'lucide-react';
 import { Admin, Project, ProjectStatus } from '../types';
+
+export type KanbanDragItem =
+  | { kind: 'column'; adminId: string }
+  | { kind: 'project'; projectId: string; fromAdminId: string }
+  | null;
 
 interface AdminKanbanColumnProps {
   admin: Admin;
@@ -21,6 +25,16 @@ interface AdminKanbanColumnProps {
   onEditProject: (project: Project) => void;
   onDeleteProject: (projectId: string) => void;
   onQuickStatusChange: (projectId: string, status: ProjectStatus) => void;
+  draggedItem: KanbanDragItem;
+  dragOverColumnId: string | null;
+  dragOverProjectId: string | null;
+  onDragStartColumn: (adminId: string) => void;
+  onDragStartProject: (projectId: string, fromAdminId: string) => void;
+  onDragOverColumn: (adminId: string) => void;
+  onDragOverProject: (projectId: string, adminId: string) => void;
+  onDropOnColumn: (targetAdminId: string) => void;
+  onDropOnProject: (targetAdminId: string, targetProjectId: string) => void;
+  onDragEnd: () => void;
 }
 
 export const AdminKanbanColumn: React.FC<AdminKanbanColumnProps> = ({
@@ -31,7 +45,16 @@ export const AdminKanbanColumn: React.FC<AdminKanbanColumnProps> = ({
   onAddProjectForAdmin,
   onEditProject,
   onDeleteProject,
-  onQuickStatusChange,
+  draggedItem,
+  dragOverColumnId,
+  dragOverProjectId,
+  onDragStartColumn,
+  onDragStartProject,
+  onDragOverColumn,
+  onDragOverProject,
+  onDropOnColumn,
+  onDropOnProject,
+  onDragEnd,
 }) => {
   const [showMenu, setShowMenu] = useState(false);
   const [hoveredCardId, setHoveredCardId] = useState<string | null>(null);
@@ -76,25 +99,50 @@ export const AdminKanbanColumn: React.FC<AdminKanbanColumnProps> = ({
     }
   };
 
-  const getAdminInitials = (name: string) => {
-    const parts = name.trim().split(' ');
-    if (parts.length >= 2) {
-      return (parts[0][0] + parts[1][0]).toUpperCase();
-    }
-    return name.slice(0, 2).toUpperCase();
-  };
+  const isDraggingThisColumn =
+    draggedItem?.kind === 'column' && draggedItem.adminId === admin.id;
+  const isColumnDropTarget =
+    dragOverColumnId === admin.id &&
+    ((draggedItem?.kind === 'column' && draggedItem.adminId !== admin.id) ||
+      draggedItem?.kind === 'project');
 
   return (
     <div 
       id={`kanban-column-${admin.id}`}
-      className="w-[260px] sm:w-[275px] shrink-0 bg-zinc-100/80 rounded-2xl border border-zinc-300 flex flex-col max-h-[calc(100vh-170px)] shadow-xs overflow-hidden group/col"
+      draggable
+      onDragStart={(e) => {
+        e.dataTransfer.effectAllowed = 'move';
+        e.dataTransfer.setData('text/x-kanban-column', admin.id);
+        onDragStartColumn(admin.id);
+      }}
+      onDragOver={(e) => {
+        if (!draggedItem) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'move';
+        onDragOverColumn(admin.id);
+      }}
+      onDrop={(e) => {
+        if (!draggedItem) return;
+        e.preventDefault();
+        onDropOnColumn(admin.id);
+      }}
+      onDragEnd={onDragEnd}
+      className={`w-[260px] sm:w-[275px] shrink-0 bg-zinc-100/80 rounded-2xl border flex flex-col max-h-[calc(100vh-170px)] shadow-xs overflow-hidden group/col transition-all ${
+        isDraggingThisColumn
+          ? 'opacity-50 border-orange-400 scale-[0.99]'
+          : isColumnDropTarget
+          ? 'border-orange-500 ring-2 ring-orange-400/50 bg-orange-50/40'
+          : 'border-zinc-300'
+      }`}
     >
       {/* Column Header */}
       <div 
-        className="px-3 py-2.5 border-b border-zinc-200 flex items-center justify-between bg-white"
+        className="px-3 py-2.5 border-b border-zinc-200 flex items-center justify-between bg-white cursor-grab active:cursor-grabbing"
         style={{ borderTop: `3px solid ${admin.color}` }}
+        title="Drag column left or right to reorder"
       >
-        <div className="flex items-center gap-2 min-w-0">
+        <div className="flex items-center gap-1.5 min-w-0">
+          <GripVertical className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
           <h3 className="text-xs font-black text-black tracking-wider uppercase truncate">
             {admin.name}
           </h3>
@@ -107,7 +155,7 @@ export const AdminKanbanColumn: React.FC<AdminKanbanColumnProps> = ({
           <button 
             type="button"
             className="p-1 text-zinc-400 hover:text-black rounded hover:bg-zinc-100 transition-colors"
-            title="Column Options"
+            title="Drag column left/right or cards across columns"
           >
             <ArrowRightLeft className="w-3.5 h-3.5" />
           </button>
@@ -154,8 +202,16 @@ export const AdminKanbanColumn: React.FC<AdminKanbanColumnProps> = ({
       {/* Cards Scrollable Body */}
       <div className="p-2 overflow-y-auto space-y-2 flex-1 custom-scrollbar">
         {projects.length === 0 ? (
-          <div className="p-4 text-center border border-dashed border-zinc-300 rounded-xl bg-white shadow-2xs">
-            <p className="text-[11px] font-semibold text-zinc-500 mb-2">No cards assigned</p>
+          <div className={`p-4 text-center border border-dashed rounded-xl bg-white shadow-2xs transition-colors ${
+            isColumnDropTarget && draggedItem?.kind === 'project'
+              ? 'border-orange-500 bg-orange-50/60'
+              : 'border-zinc-300'
+          }`}>
+            <p className="text-[11px] font-semibold text-zinc-500 mb-2">
+              {isColumnDropTarget && draggedItem?.kind === 'project'
+                ? 'Drop card here'
+                : 'No cards assigned'}
+            </p>
             <button
               onClick={() => onAddProjectForAdmin(admin.id)}
               className="inline-flex items-center gap-1 px-3 py-1 text-[11px] font-bold text-orange-700 bg-orange-50 hover:bg-orange-100 border border-orange-200 rounded-lg transition-colors cursor-pointer"
@@ -167,14 +223,50 @@ export const AdminKanbanColumn: React.FC<AdminKanbanColumnProps> = ({
         ) : (
           projects.map((project) => {
             const isHovered = hoveredCardId === project.id;
+            const isDraggingThisCard =
+              draggedItem?.kind === 'project' && draggedItem.projectId === project.id;
+            const isCardDropTarget =
+              draggedItem?.kind === 'project' &&
+              dragOverProjectId === project.id &&
+              draggedItem.projectId !== project.id;
 
             return (
               <div
                 key={project.id}
                 id={`kanban-card-${project.id}`}
+                draggable
+                onDragStart={(e) => {
+                  e.stopPropagation();
+                  e.dataTransfer.effectAllowed = 'move';
+                  e.dataTransfer.setData('text/x-kanban-project', project.id);
+                  onDragStartProject(project.id, admin.id);
+                }}
+                onDragOver={(e) => {
+                  if (draggedItem?.kind !== 'project') return;
+                  e.preventDefault();
+                  e.stopPropagation();
+                  e.dataTransfer.dropEffect = 'move';
+                  onDragOverProject(project.id, admin.id);
+                }}
+                onDrop={(e) => {
+                  if (draggedItem?.kind !== 'project') return;
+                  e.preventDefault();
+                  e.stopPropagation();
+                  onDropOnProject(admin.id, project.id);
+                }}
+                onDragEnd={(e) => {
+                  e.stopPropagation();
+                  onDragEnd();
+                }}
                 onMouseEnter={() => setHoveredCardId(project.id)}
                 onMouseLeave={() => setHoveredCardId(null)}
-                className="bg-white hover:bg-orange-50/40 border border-zinc-200 hover:border-orange-400 rounded-xl p-3 shadow-xs transition-all group relative cursor-pointer"
+                className={`bg-white hover:bg-orange-50/40 border rounded-xl p-3 shadow-xs transition-all group relative cursor-grab active:cursor-grabbing ${
+                  isDraggingThisCard
+                    ? 'opacity-45 border-orange-400 scale-[0.98]'
+                    : isCardDropTarget
+                    ? 'border-orange-500 ring-2 ring-orange-400/60 bg-orange-50/60'
+                    : 'border-zinc-200 hover:border-orange-400'
+                }`}
               >
                 {/* Category Banner / Header Tag with Date on Right */}
                 <div className="flex items-center justify-between gap-1 mb-1.5">
@@ -196,7 +288,8 @@ export const AdminKanbanColumn: React.FC<AdminKanbanColumnProps> = ({
 
                 {/* Main Card Title */}
                 <div className="flex items-start justify-between gap-1.5 mb-1">
-                  <div className="flex items-center gap-1.5 min-w-0">
+                  <div className="flex items-center gap-1 min-w-0">
+                    <GripVertical className="w-3 h-3 text-zinc-300 group-hover:text-orange-500 shrink-0 transition-colors" />
                     <h4 className="text-xs font-black text-black uppercase tracking-tight leading-snug group-hover:text-orange-600 transition-colors truncate">
                       {project.name}
                     </h4>

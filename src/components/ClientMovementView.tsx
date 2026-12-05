@@ -15,6 +15,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Lock,
+  GripVertical,
 } from 'lucide-react';
 import { Admin, Project, ClientMovement, ClientMovementType } from '../types';
 import { ClientMovementChart } from './ClientMovementChart';
@@ -29,6 +30,12 @@ interface ClientMovementViewProps {
   onDeleteClient: (movementId: string) => void;
   onRequireAdminAuth: (action: () => void) => void;
   onLockSection?: () => void;
+  onMoveClientMovement?: (
+    sourceId: string,
+    targetMonth: string,
+    targetClientType: ClientMovementType,
+    targetId?: string
+  ) => void;
 }
 
 export const ClientMovementView: React.FC<ClientMovementViewProps> = ({
@@ -39,6 +46,7 @@ export const ClientMovementView: React.FC<ClientMovementViewProps> = ({
   onDeleteClient,
   onRequireAdminAuth,
   onLockSection,
+  onMoveClientMovement,
 }) => {
   // Top right selections
   // 1. Client option: 'all' | 'onboarded' | 'exit'
@@ -48,6 +56,16 @@ export const ClientMovementView: React.FC<ClientMovementViewProps> = ({
   // Additional search and admin filters
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedAdminId, setSelectedAdminId] = useState('all');
+  const [draggedMovement, setDraggedMovement] = useState<{
+    id: string;
+    clientType: ClientMovementType;
+    month: string;
+  } | null>(null);
+  const [dragOverTarget, setDragOverTarget] = useState<{
+    month: string;
+    clientType: ClientMovementType;
+    cardId?: string;
+  } | null>(null);
 
   // Compute all available months from movements sorted descending
   const availableMonths = useMemo(() => {
@@ -141,18 +159,13 @@ export const ClientMovementView: React.FC<ClientMovementViewProps> = ({
     return movements.filter((m) => m.adminId === selectedAdminId);
   }, [movements, selectedAdminId]);
 
-  // Group filtered movements by month
+  // Group filtered movements by month, preserving custom/dragged order inside each month
   const groupedByMonth = useMemo(() => {
     const groups: { [month: string]: ClientMovement[] } = {};
     filteredMovements.forEach((m) => {
       const key = m.month || 'Other';
       if (!groups[key]) groups[key] = [];
       groups[key].push(m);
-    });
-
-    // Sort items within each month descending by date
-    Object.keys(groups).forEach((key) => {
-      groups[key].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
     });
 
     // Return keys sorted descending
@@ -513,23 +526,97 @@ export const ClientMovementView: React.FC<ClientMovementViewProps> = ({
                   const renderMovementCard = (movement: ClientMovement) => {
                     const admin = admins.find((a) => a.id === movement.adminId);
                     const isOnboarded = movement.clientType === 'onboarded';
+                    const isDragging = draggedMovement?.id === movement.id;
+                    const isCardDropTarget =
+                      dragOverTarget?.cardId === movement.id &&
+                      draggedMovement?.id !== movement.id &&
+                      draggedMovement?.clientType === movement.clientType;
 
                     return (
                       <div
                         key={movement.id}
                         id={`client-card-${movement.id}`}
-                        className={`rounded-lg px-3 py-2 border transition-all hover:shadow-xs flex flex-col justify-between ${
-                          isOnboarded
-                            ? 'bg-white border-emerald-200/90 hover:border-emerald-400'
-                            : 'bg-white border-pink-200/90 hover:border-pink-400'
+                        draggable={Boolean(onMoveClientMovement)}
+                        onDragStart={(e) => {
+                          if (!onMoveClientMovement) return;
+                          setDraggedMovement({
+                            id: movement.id,
+                            clientType: movement.clientType,
+                            month: movement.month,
+                          });
+                          e.dataTransfer.effectAllowed = 'move';
+                          e.dataTransfer.setData('text/plain', movement.id);
+                        }}
+                        onDragOver={(e) => {
+                          if (
+                            !draggedMovement ||
+                            draggedMovement.id === movement.id ||
+                            draggedMovement.clientType !== movement.clientType
+                          ) {
+                            return;
+                          }
+                          e.preventDefault();
+                          e.stopPropagation();
+                          e.dataTransfer.dropEffect = 'move';
+                          if (dragOverTarget?.cardId !== movement.id) {
+                            setDragOverTarget({
+                              month: movement.month,
+                              clientType: movement.clientType,
+                              cardId: movement.id,
+                            });
+                          }
+                        }}
+                        onDragLeave={() => {
+                          if (dragOverTarget?.cardId === movement.id) {
+                            setDragOverTarget(null);
+                          }
+                        }}
+                        onDrop={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          if (
+                            draggedMovement &&
+                            draggedMovement.id !== movement.id &&
+                            draggedMovement.clientType === movement.clientType &&
+                            onMoveClientMovement
+                          ) {
+                            onMoveClientMovement(
+                              draggedMovement.id,
+                              movement.month,
+                              movement.clientType,
+                              movement.id
+                            );
+                          }
+                          setDraggedMovement(null);
+                          setDragOverTarget(null);
+                        }}
+                        onDragEnd={() => {
+                          setDraggedMovement(null);
+                          setDragOverTarget(null);
+                        }}
+                        className={`group rounded-lg px-3 py-2 border transition-all flex flex-col justify-between ${
+                          onMoveClientMovement ? 'cursor-grab active:cursor-grabbing' : ''
+                        } ${
+                          isDragging
+                            ? 'opacity-45 border-dashed border-orange-400 bg-orange-50/30'
+                            : isCardDropTarget
+                            ? 'border-orange-500 ring-2 ring-orange-400/60 bg-orange-50/40 shadow-sm'
+                            : isOnboarded
+                            ? 'bg-white border-emerald-200/90 hover:border-emerald-400 hover:shadow-xs'
+                            : 'bg-white border-pink-200/90 hover:border-pink-400 hover:shadow-xs'
                         }`}
                       >
                         <div>
-                          {/* Compact Top Row: Project Name + Edit/Delete */}
+                          {/* Compact Top Row: Drag Handle + Project Name + Edit/Delete */}
                           <div className="flex items-center justify-between gap-1.5">
-                            <h4 className="text-xs font-bold text-black truncate">
-                              {movement.projectName}
-                            </h4>
+                            <div className="flex items-center gap-1 min-w-0">
+                              {onMoveClientMovement && (
+                                <GripVertical className="w-3.5 h-3.5 text-zinc-300 group-hover:text-zinc-500 shrink-0" />
+                              )}
+                              <h4 className="text-xs font-bold text-black truncate">
+                                {movement.projectName}
+                              </h4>
+                            </div>
                             <div className="flex items-center gap-0.5 shrink-0">
                               <button
                                 id={`edit-client-${movement.id}`}
@@ -599,13 +686,56 @@ export const ClientMovementView: React.FC<ClientMovementViewProps> = ({
                     );
                   };
 
+                  const isOnboardedZoneTarget =
+                    dragOverTarget?.month === group.month &&
+                    dragOverTarget?.clientType === 'onboarded' &&
+                    !dragOverTarget?.cardId;
+                  const isExitZoneTarget =
+                    dragOverTarget?.month === group.month &&
+                    dragOverTarget?.clientType === 'exit' &&
+                    !dragOverTarget?.cardId;
+                  const showOnboardedSection =
+                    monthOnboarded.length > 0 ||
+                    (draggedMovement?.clientType === 'onboarded' && draggedMovement.month !== group.month);
+                  const showExitSection =
+                    monthExit.length > 0 ||
+                    (draggedMovement?.clientType === 'exit' && draggedMovement.month !== group.month);
+
                   return (
                     <div className="space-y-4">
                       {/* Subsection 1: Onboarding Projects */}
-                      {monthOnboarded.length > 0 && (
+                      {showOnboardedSection && (
                         <div
                           id={`month-onboarded-section-${group.month}`}
-                          className="space-y-2.5"
+                          onDragOver={(e) => {
+                            if (!draggedMovement || draggedMovement.clientType !== 'onboarded') return;
+                            e.preventDefault();
+                            e.dataTransfer.dropEffect = 'move';
+                            if (
+                              dragOverTarget?.month !== group.month ||
+                              dragOverTarget?.clientType !== 'onboarded' ||
+                              dragOverTarget?.cardId
+                            ) {
+                              setDragOverTarget({ month: group.month, clientType: 'onboarded' });
+                            }
+                          }}
+                          onDragLeave={(e) => {
+                            if (e.currentTarget.contains(e.relatedTarget as Node)) return;
+                            if (dragOverTarget?.month === group.month && dragOverTarget?.clientType === 'onboarded') {
+                              setDragOverTarget(null);
+                            }
+                          }}
+                          onDrop={(e) => {
+                            e.preventDefault();
+                            if (draggedMovement && draggedMovement.clientType === 'onboarded' && onMoveClientMovement) {
+                              onMoveClientMovement(draggedMovement.id, group.month, 'onboarded');
+                            }
+                            setDraggedMovement(null);
+                            setDragOverTarget(null);
+                          }}
+                          className={`space-y-2.5 rounded-xl transition-colors ${
+                            isOnboardedZoneTarget ? 'bg-emerald-50/50 ring-2 ring-emerald-400/60 p-2 -m-2' : ''
+                          }`}
                         >
                           <div className="flex items-center justify-between gap-2">
                             <div className="flex items-center gap-2 text-xs font-bold text-emerald-800">
@@ -630,21 +760,53 @@ export const ClientMovementView: React.FC<ClientMovementViewProps> = ({
                             </button>
                           </div>
 
-                          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-                            {monthOnboarded.map(renderMovementCard)}
-                          </div>
+                          {monthOnboarded.length > 0 ? (
+                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                              {monthOnboarded.map(renderMovementCard)}
+                            </div>
+                          ) : (
+                            <div className="rounded-lg border border-dashed border-emerald-300 py-3 px-4 text-center text-[11px] font-semibold text-emerald-700">
+                              Drop Onboarded card here to move to {formatMonthLabel(group.month)}
+                            </div>
+                          )}
                         </div>
                       )}
 
                       {/* Subsection 2: Exit Projects (Separated by hairline divider & spacing) */}
-                      {monthExit.length > 0 && (
+                      {showExitSection && (
                         <div
                           id={`month-exit-section-${group.month}`}
-                          className={`space-y-2.5 ${
-                            monthOnboarded.length > 0
+                          onDragOver={(e) => {
+                            if (!draggedMovement || draggedMovement.clientType !== 'exit') return;
+                            e.preventDefault();
+                            e.dataTransfer.dropEffect = 'move';
+                            if (
+                              dragOverTarget?.month !== group.month ||
+                              dragOverTarget?.clientType !== 'exit' ||
+                              dragOverTarget?.cardId
+                            ) {
+                              setDragOverTarget({ month: group.month, clientType: 'exit' });
+                            }
+                          }}
+                          onDragLeave={(e) => {
+                            if (e.currentTarget.contains(e.relatedTarget as Node)) return;
+                            if (dragOverTarget?.month === group.month && dragOverTarget?.clientType === 'exit') {
+                              setDragOverTarget(null);
+                            }
+                          }}
+                          onDrop={(e) => {
+                            e.preventDefault();
+                            if (draggedMovement && draggedMovement.clientType === 'exit' && onMoveClientMovement) {
+                              onMoveClientMovement(draggedMovement.id, group.month, 'exit');
+                            }
+                            setDraggedMovement(null);
+                            setDragOverTarget(null);
+                          }}
+                          className={`space-y-2.5 rounded-xl transition-colors ${
+                            showOnboardedSection
                               ? 'pt-4 border-t border-zinc-200'
                               : ''
-                          }`}
+                          } ${isExitZoneTarget ? 'bg-pink-50/50 ring-2 ring-pink-400/60 p-2 -m-2' : ''}`}
                         >
                           <div className="flex items-center justify-between gap-2">
                             <div className="flex items-center gap-2 text-xs font-bold text-pink-800">
@@ -669,9 +831,15 @@ export const ClientMovementView: React.FC<ClientMovementViewProps> = ({
                             </button>
                           </div>
 
-                          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-                            {monthExit.map(renderMovementCard)}
-                          </div>
+                          {monthExit.length > 0 ? (
+                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                              {monthExit.map(renderMovementCard)}
+                            </div>
+                          ) : (
+                            <div className="rounded-lg border border-dashed border-pink-300 py-3 px-4 text-center text-[11px] font-semibold text-pink-700">
+                              Drop Exit card here to move to {formatMonthLabel(group.month)}
+                            </div>
+                          )}
                         </div>
                       )}
                     </div>

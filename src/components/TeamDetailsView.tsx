@@ -15,6 +15,7 @@ import {
   Check,
   Briefcase,
   Lock,
+  GripVertical,
 } from 'lucide-react';
 import { TeamMember } from '../types';
 
@@ -26,6 +27,7 @@ interface TeamDetailsViewProps {
   onDeleteMember: (memberId: string) => void;
   onRequireAdminAuth: (action: () => void) => void;
   onLockSection?: () => void;
+  onReorderTeamMembers?: (sourceId: string, targetId: string) => void;
 }
 
 export const TeamDetailsView: React.FC<TeamDetailsViewProps> = ({
@@ -36,11 +38,45 @@ export const TeamDetailsView: React.FC<TeamDetailsViewProps> = ({
   onDeleteMember,
   onRequireAdminAuth,
   onLockSection,
+  onReorderTeamMembers,
 }) => {
   const [localSearch, setLocalSearch] = useState('');
   const [selectedDesignation, setSelectedDesignation] = useState<string>('all');
   const [viewMode, setViewMode] = useState<'cards' | 'table'>('cards');
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [draggedMemberId, setDraggedMemberId] = useState<string | null>(null);
+  const [dragOverMemberId, setDragOverMemberId] = useState<string | null>(null);
+
+  const handleMemberDragStart = (e: React.DragEvent, memberId: string) => {
+    if (!onReorderTeamMembers) return;
+    setDraggedMemberId(memberId);
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/plain', memberId);
+  };
+
+  const handleMemberDragOver = (e: React.DragEvent, memberId: string) => {
+    if (!draggedMemberId || draggedMemberId === memberId) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+    if (dragOverMemberId !== memberId) {
+      setDragOverMemberId(memberId);
+    }
+  };
+
+  const handleMemberDrop = (e: React.DragEvent, targetMemberId: string) => {
+    e.preventDefault();
+    const sourceId = draggedMemberId || e.dataTransfer.getData('text/plain');
+    if (sourceId && sourceId !== targetMemberId && onReorderTeamMembers) {
+      onReorderTeamMembers(sourceId, targetMemberId);
+    }
+    setDraggedMemberId(null);
+    setDragOverMemberId(null);
+  };
+
+  const handleMemberDragEnd = () => {
+    setDraggedMemberId(null);
+    setDragOverMemberId(null);
+  };
 
   const handleCopy = (value: string, key: string) => {
     if (!value) return;
@@ -314,17 +350,38 @@ export const TeamDetailsView: React.FC<TeamDetailsViewProps> = ({
             const personalCopyKey = `personal-${member.id}`;
             const officeCopyKey = `office-${member.id}`;
             const mailCopyKey = `mail-${member.id}`;
+            const isDragging = draggedMemberId === member.id;
+            const isDragTarget = dragOverMemberId === member.id && draggedMemberId !== member.id;
 
             return (
               <article
                 key={member.id}
                 id={`team-card-${member.id}`}
-                className="bg-white border border-zinc-200 hover:border-orange-300 rounded-2xl p-5 shadow-2xs hover:shadow-md transition-all flex flex-col justify-between"
+                draggable={Boolean(onReorderTeamMembers)}
+                onDragStart={(e) => handleMemberDragStart(e, member.id)}
+                onDragOver={(e) => handleMemberDragOver(e, member.id)}
+                onDragLeave={() => {
+                  if (dragOverMemberId === member.id) setDragOverMemberId(null);
+                }}
+                onDrop={(e) => handleMemberDrop(e, member.id)}
+                onDragEnd={handleMemberDragEnd}
+                className={`group rounded-2xl p-5 border transition-all flex flex-col justify-between ${
+                  onReorderTeamMembers ? 'cursor-grab active:cursor-grabbing' : ''
+                } ${
+                  isDragging
+                    ? 'opacity-45 border-dashed border-orange-400 bg-orange-50/30'
+                    : isDragTarget
+                    ? 'border-orange-500 ring-2 ring-orange-400/60 bg-orange-50/40 shadow-md'
+                    : 'bg-white border-zinc-200 hover:border-orange-300 shadow-2xs hover:shadow-md'
+                }`}
               >
                 <div>
-                  {/* Card Top: Name + Designation + Actions */}
+                  {/* Card Top: Drag Handle + Name + Designation + Actions */}
                   <div className="flex items-start justify-between gap-3 pb-3.5 border-b border-zinc-100">
-                    <div className="flex items-center gap-3 min-w-0">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      {onReorderTeamMembers && (
+                        <GripVertical className="w-4 h-4 text-zinc-300 group-hover:text-zinc-500 shrink-0" />
+                      )}
                       <div className="w-10 h-10 rounded-xl bg-zinc-900 text-white flex items-center justify-center text-sm font-black shrink-0">
                         {getInitials(member.name)}
                       </div>
@@ -505,14 +562,35 @@ export const TeamDetailsView: React.FC<TeamDetailsViewProps> = ({
                 {filteredMembers.map((member) => {
                   const personalCopyKey = `tbl-personal-${member.id}`;
                   const officeCopyKey = `tbl-office-${member.id}`;
+                  const isDragging = draggedMemberId === member.id;
+                  const isDragTarget = dragOverMemberId === member.id && draggedMemberId !== member.id;
 
                   return (
                     <tr
                       key={member.id}
-                      className="hover:bg-orange-50/20 transition-colors align-top"
+                      draggable={Boolean(onReorderTeamMembers)}
+                      onDragStart={(e) => handleMemberDragStart(e, member.id)}
+                      onDragOver={(e) => handleMemberDragOver(e, member.id)}
+                      onDragLeave={() => {
+                        if (dragOverMemberId === member.id) setDragOverMemberId(null);
+                      }}
+                      onDrop={(e) => handleMemberDrop(e, member.id)}
+                      onDragEnd={handleMemberDragEnd}
+                      className={`transition-colors align-top ${
+                        onReorderTeamMembers ? 'cursor-grab active:cursor-grabbing' : ''
+                      } ${
+                        isDragging
+                          ? 'opacity-45 bg-orange-50/40'
+                          : isDragTarget
+                          ? 'bg-orange-50/70 outline outline-2 -outline-offset-2 outline-orange-500'
+                          : 'hover:bg-orange-50/20'
+                      }`}
                     >
                       <td className="px-5 py-3.5 whitespace-nowrap">
-                        <div className="flex items-center gap-2.5">
+                        <div className="flex items-center gap-2">
+                          {onReorderTeamMembers && (
+                            <GripVertical className="w-3.5 h-3.5 text-zinc-300 hover:text-zinc-500 shrink-0" />
+                          )}
                           <div className="w-8 h-8 rounded-lg bg-zinc-900 text-white flex items-center justify-center text-xs font-bold shrink-0">
                             {getInitials(member.name)}
                           </div>

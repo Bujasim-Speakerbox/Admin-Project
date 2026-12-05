@@ -1,13 +1,19 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   UserCheck,
   Plus,
   Pencil,
   Trash2,
   Briefcase,
-  Users
+  Users,
+  GripVertical
 } from 'lucide-react';
 import { Admin, Designer } from '../types';
+
+type DesignerDragState =
+  | { kind: 'admin'; adminId: string }
+  | { kind: 'designer'; designerId: string; fromAdminId: string | null }
+  | null;
 
 interface AdminDesignerAllotmentProps {
   admins: Admin[];
@@ -15,6 +21,13 @@ interface AdminDesignerAllotmentProps {
   onAddDesignerForAdmin: (adminId?: string) => void;
   onEditDesigner: (designer: Designer) => void;
   onDeleteDesigner: (designerId: string) => void;
+  onReorderAdmins?: (sourceAdminId: string, targetAdminId: string) => void;
+  onMoveDesignerCard?: (
+    sourceDesignerId: string,
+    sourceAdminId: string | null,
+    targetAdminId: string | null,
+    targetDesignerId?: string
+  ) => void;
 }
 
 export function AdminDesignerAllotment({
@@ -23,7 +36,19 @@ export function AdminDesignerAllotment({
   onAddDesignerForAdmin,
   onEditDesigner,
   onDeleteDesigner,
+  onReorderAdmins,
+  onMoveDesignerCard,
 }: AdminDesignerAllotmentProps) {
+  const [dragState, setDragState] = useState<DesignerDragState>(null);
+  const [overAdminId, setOverAdminId] = useState<string | 'unassigned' | null>(null);
+  const [overDesignerKey, setOverDesignerKey] = useState<string | null>(null);
+
+  const resetDrag = () => {
+    setDragState(null);
+    setOverAdminId(null);
+    setOverDesignerKey(null);
+  };
+
   return (
     <div id="admin-designer-allotment-section" className="mt-10 bg-white border border-zinc-200 rounded-2xl p-5 sm:p-6 shadow-sm">
       {/* Section Header */}
@@ -40,7 +65,7 @@ export function AdminDesignerAllotment({
               </span>
             </div>
             <p className="text-xs font-medium text-zinc-600 mt-0.5">
-              Manage, allot, edit, and delete designers assigned to each Admin.
+              Manage, allot, drag to move or reorder designers and admin cards.
             </p>
           </div>
         </div>
@@ -77,20 +102,58 @@ export function AdminDesignerAllotment({
             const adminDesigners = designers.filter((d) =>
               d.allocatedAdminIds.includes(admin.id)
             );
+            const isDraggingAdmin =
+              dragState?.kind === 'admin' && dragState.adminId === admin.id;
+            const isAdminDropTarget = overAdminId === admin.id && !isDraggingAdmin;
 
             return (
               <div
                 key={admin.id}
-                className="bg-white border border-zinc-200 rounded-2xl overflow-hidden flex flex-col hover:border-zinc-300 transition-all shadow-xs group"
+                draggable
+                onDragStart={(e) => {
+                  e.dataTransfer.effectAllowed = 'move';
+                  e.dataTransfer.setData('text/x-designer-admin', admin.id);
+                  setDragState({ kind: 'admin', adminId: admin.id });
+                }}
+                onDragOver={(e) => {
+                  if (!dragState) return;
+                  e.preventDefault();
+                  e.dataTransfer.dropEffect = 'move';
+                  setOverAdminId(admin.id);
+                }}
+                onDrop={(e) => {
+                  if (!dragState) return;
+                  e.preventDefault();
+                  if (dragState.kind === 'admin' && dragState.adminId !== admin.id && onReorderAdmins) {
+                    onReorderAdmins(dragState.adminId, admin.id);
+                  } else if (dragState.kind === 'designer' && onMoveDesignerCard) {
+                    onMoveDesignerCard(
+                      dragState.designerId,
+                      dragState.fromAdminId,
+                      admin.id
+                    );
+                  }
+                  resetDrag();
+                }}
+                onDragEnd={resetDrag}
+                className={`bg-white border rounded-2xl overflow-hidden flex flex-col transition-all shadow-xs group ${
+                  isDraggingAdmin
+                    ? 'opacity-45 border-orange-400 scale-[0.98]'
+                    : isAdminDropTarget
+                    ? 'border-orange-500 ring-2 ring-orange-400/50'
+                    : 'border-zinc-200 hover:border-zinc-300'
+                }`}
               >
                 {/* Admin Header Banner */}
                 <div
-                  className="p-3.5 border-b border-zinc-200 flex items-center justify-between gap-2 bg-zinc-50"
+                  className="p-3.5 border-b border-zinc-200 flex items-center justify-between gap-2 bg-zinc-50 cursor-grab active:cursor-grabbing"
                   style={{
                     borderLeft: `4px solid ${admin.color}`,
                   }}
+                  title="Drag card up, down, left, or right to reorder"
                 >
-                  <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <GripVertical className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
                     <div
                       className="w-3.5 h-3.5 rounded-full shrink-0 ring-2 ring-white"
                       style={{ backgroundColor: admin.color }}
@@ -119,10 +182,18 @@ export function AdminDesignerAllotment({
                 {/* Designers List for this Admin */}
                 <div className="p-3.5 flex-1 flex flex-col gap-3 bg-white">
                   {adminDesigners.length === 0 ? (
-                    <div className="py-6 px-3 border border-dashed border-zinc-300 rounded-xl text-center my-auto bg-zinc-50/60 shadow-2xs">
+                    <div className={`py-6 px-3 border border-dashed rounded-xl text-center my-auto shadow-2xs transition-colors ${
+                      isAdminDropTarget && dragState?.kind === 'designer'
+                        ? 'border-orange-500 bg-orange-50/60'
+                        : 'border-zinc-300 bg-zinc-50/60'
+                    }`}>
                       <Users className="w-6 h-6 text-zinc-400 mx-auto mb-1.5" />
-                      <p className="text-xs font-bold text-zinc-800">No Designer Allotted</p>
-                      <p className="text-[11px] font-medium text-zinc-500 mb-2">Assign a designer to handle {admin.name}'s projects</p>
+                      <p className="text-xs font-bold text-zinc-800">
+                        {isAdminDropTarget && dragState?.kind === 'designer'
+                          ? 'Drop Designer Here'
+                          : 'No Designer Allotted'}
+                      </p>
+                      <p className="text-[11px] font-medium text-zinc-500 mb-2">Assign a designer to handle {admin.name}&apos;s projects</p>
                       <button
                         onClick={() => onAddDesignerForAdmin(admin.id)}
                         className="inline-flex items-center gap-1 px-3 py-1 text-xs font-bold text-orange-700 bg-orange-50 hover:bg-orange-100 border border-orange-200 rounded-lg transition-colors cursor-pointer"
@@ -132,48 +203,104 @@ export function AdminDesignerAllotment({
                       </button>
                     </div>
                   ) : (
-                    adminDesigners.map((designer) => (
-                      <div
-                        key={designer.id}
-                        className="bg-zinc-50/80 border border-zinc-200 hover:border-orange-300 hover:bg-orange-50/20 rounded-xl p-3 transition-all flex flex-col gap-2 relative group/item"
-                      >
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="flex items-center gap-2.5 min-w-0">
-                            <div className="w-8 h-8 rounded-lg bg-white border border-zinc-200 shadow-2xs flex items-center justify-center font-black text-xs text-orange-600 shrink-0">
-                              {designer.name.split(' ').map((n) => n[0]).join('').substring(0, 2)}
-                            </div>
-                            <div className="min-w-0">
-                              <h5 className="text-xs font-black text-black truncate">
-                                {designer.name}
-                              </h5>
-                              <div className="flex items-center gap-1 text-[10px] font-semibold text-zinc-600">
-                                <Briefcase className="w-3 h-3 text-zinc-500 shrink-0" />
-                                <span className="truncate">{designer.role}</span>
+                    adminDesigners.map((designer) => {
+                      const dKey = `${admin.id}:${designer.id}`;
+                      const isDraggingDesigner =
+                        dragState?.kind === 'designer' &&
+                        dragState.designerId === designer.id &&
+                        dragState.fromAdminId === admin.id;
+                      const isDesignerTarget =
+                        dragState?.kind === 'designer' &&
+                        overDesignerKey === dKey &&
+                        dragState.designerId !== designer.id;
+
+                      return (
+                        <div
+                          key={designer.id}
+                          draggable
+                          onDragStart={(e) => {
+                            e.stopPropagation();
+                            e.dataTransfer.effectAllowed = 'move';
+                            e.dataTransfer.setData('text/x-designer-card', designer.id);
+                            setDragState({
+                              kind: 'designer',
+                              designerId: designer.id,
+                              fromAdminId: admin.id,
+                            });
+                          }}
+                          onDragOver={(e) => {
+                            if (dragState?.kind !== 'designer') return;
+                            e.preventDefault();
+                            e.stopPropagation();
+                            e.dataTransfer.dropEffect = 'move';
+                            setOverDesignerKey(dKey);
+                            setOverAdminId(admin.id);
+                          }}
+                          onDrop={(e) => {
+                            if (dragState?.kind !== 'designer') return;
+                            e.preventDefault();
+                            e.stopPropagation();
+                            if (onMoveDesignerCard) {
+                              onMoveDesignerCard(
+                                dragState.designerId,
+                                dragState.fromAdminId,
+                                admin.id,
+                                designer.id
+                              );
+                            }
+                            resetDrag();
+                          }}
+                          onDragEnd={(e) => {
+                            e.stopPropagation();
+                            resetDrag();
+                          }}
+                          className={`bg-zinc-50/80 border hover:bg-orange-50/20 rounded-xl p-3 transition-all flex flex-col gap-2 relative group/item cursor-grab active:cursor-grabbing ${
+                            isDraggingDesigner
+                              ? 'opacity-45 border-orange-400 scale-[0.98]'
+                              : isDesignerTarget
+                              ? 'border-orange-500 ring-2 ring-orange-400/60 bg-orange-50/50'
+                              : 'border-zinc-200 hover:border-orange-300'
+                          }`}
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="flex items-center gap-2 min-w-0">
+                              <GripVertical className="w-3.5 h-3.5 text-zinc-300 group-hover/item:text-orange-500 shrink-0" />
+                              <div className="w-8 h-8 rounded-lg bg-white border border-zinc-200 shadow-2xs flex items-center justify-center font-black text-xs text-orange-600 shrink-0">
+                                {designer.name.split(' ').map((n) => n[0]).join('').substring(0, 2)}
+                              </div>
+                              <div className="min-w-0">
+                                <h5 className="text-xs font-black text-black truncate">
+                                  {designer.name}
+                                </h5>
+                                <div className="flex items-center gap-1 text-[10px] font-semibold text-zinc-600">
+                                  <Briefcase className="w-3 h-3 text-zinc-500 shrink-0" />
+                                  <span className="truncate">{designer.role}</span>
+                                </div>
                               </div>
                             </div>
-                          </div>
 
-                          <div className="flex items-center gap-1 shrink-0">
-                            <button
-                              id={`edit-designer-${designer.id}-btn`}
-                              onClick={() => onEditDesigner(designer)}
-                              title="Edit Designer"
-                              className="p-1.5 text-zinc-400 hover:text-orange-600 hover:bg-orange-50 rounded-md transition-colors cursor-pointer"
-                            >
-                              <Pencil className="w-3.5 h-3.5" />
-                            </button>
-                            <button
-                              id={`delete-designer-${designer.id}-btn`}
-                              onClick={() => onDeleteDesigner(designer.id)}
-                              title="Delete / Unallot Designer"
-                              className="p-1.5 text-zinc-400 hover:text-pink-600 hover:bg-pink-50 rounded-md transition-colors cursor-pointer"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
+                            <div className="flex items-center gap-1 shrink-0">
+                              <button
+                                id={`edit-designer-${designer.id}-btn`}
+                                onClick={() => onEditDesigner(designer)}
+                                title="Edit Designer"
+                                className="p-1.5 text-zinc-400 hover:text-orange-600 hover:bg-orange-50 rounded-md transition-colors cursor-pointer"
+                              >
+                                <Pencil className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                id={`delete-designer-${designer.id}-btn`}
+                                onClick={() => onDeleteDesigner(designer.id)}
+                                title="Delete / Unallot Designer"
+                                className="p-1.5 text-zinc-400 hover:text-pink-600 hover:bg-pink-50 rounded-md transition-colors cursor-pointer"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
                           </div>
                         </div>
-                      </div>
-                    ))
+                      );
+                    })
                   )}
                 </div>
               </div>
@@ -191,49 +318,109 @@ export function AdminDesignerAllotment({
             if (unassignedDesigners.length === 0) return null;
 
             return (
-              <div className="bg-white border border-zinc-200 rounded-2xl overflow-hidden flex flex-col shadow-xs">
+              <div
+                onDragOver={(e) => {
+                  if (dragState?.kind === 'designer') {
+                    e.preventDefault();
+                    setOverAdminId('unassigned');
+                  }
+                }}
+                onDrop={(e) => {
+                  if (dragState?.kind === 'designer' && onMoveDesignerCard) {
+                    e.preventDefault();
+                    onMoveDesignerCard(dragState.designerId, dragState.fromAdminId, null);
+                  }
+                  resetDrag();
+                }}
+                className={`bg-white border rounded-2xl overflow-hidden flex flex-col shadow-xs transition-all ${
+                  overAdminId === 'unassigned'
+                    ? 'border-orange-500 ring-2 ring-orange-400/50'
+                    : 'border-zinc-200'
+                }`}
+              >
                 <div className="p-3.5 border-b border-zinc-200 flex items-center justify-between gap-2 bg-zinc-50 border-l-4 border-l-zinc-400">
                   <div className="min-w-0">
                     <h4 className="text-sm font-black text-black truncate">Unassigned Designers</h4>
-                    <p className="text-[11px] font-semibold text-zinc-600 truncate">Ready to allot to an Admin</p>
+                    <p className="text-[11px] font-semibold text-zinc-600 truncate">Drag to allot to an Admin</p>
                   </div>
                 </div>
                 <div className="p-3.5 flex-1 flex flex-col gap-3 bg-white">
-                  {unassignedDesigners.map((designer) => (
-                    <div
-                      key={designer.id}
-                      className="bg-zinc-50/80 border border-zinc-200 hover:border-orange-300 rounded-xl p-3 transition-all flex items-start justify-between gap-2"
-                    >
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <div className="w-8 h-8 rounded-lg bg-white border border-zinc-200 flex items-center justify-center font-black text-xs text-orange-600 shrink-0">
-                          {designer.name.split(' ').map((n) => n[0]).join('').substring(0, 2)}
-                        </div>
-                        <div className="min-w-0">
-                          <h5 className="text-xs font-black text-black truncate">{designer.name}</h5>
-                          <div className="flex items-center gap-1 text-[10px] font-semibold text-zinc-600">
-                            <Briefcase className="w-3 h-3 text-zinc-500 shrink-0" />
-                            <span className="truncate">{designer.role}</span>
+                  {unassignedDesigners.map((designer) => {
+                    const dKey = `unassigned:${designer.id}`;
+                    return (
+                      <div
+                        key={designer.id}
+                        draggable
+                        onDragStart={(e) => {
+                          e.stopPropagation();
+                          e.dataTransfer.effectAllowed = 'move';
+                          e.dataTransfer.setData('text/x-designer-card', designer.id);
+                          setDragState({
+                            kind: 'designer',
+                            designerId: designer.id,
+                            fromAdminId: null,
+                          });
+                        }}
+                        onDragOver={(e) => {
+                          if (dragState?.kind !== 'designer') return;
+                          e.preventDefault();
+                          e.stopPropagation();
+                          setOverDesignerKey(dKey);
+                          setOverAdminId('unassigned');
+                        }}
+                        onDrop={(e) => {
+                          if (dragState?.kind !== 'designer') return;
+                          e.preventDefault();
+                          e.stopPropagation();
+                          if (onMoveDesignerCard) {
+                            onMoveDesignerCard(
+                              dragState.designerId,
+                              dragState.fromAdminId,
+                              null,
+                              designer.id
+                            );
+                          }
+                          resetDrag();
+                        }}
+                        onDragEnd={resetDrag}
+                        className={`bg-zinc-50/80 border hover:border-orange-300 rounded-xl p-3 transition-all flex items-start justify-between gap-2 cursor-grab active:cursor-grabbing ${
+                          overDesignerKey === dKey && dragState?.kind === 'designer'
+                            ? 'border-orange-500 ring-2 ring-orange-400/60'
+                            : 'border-zinc-200'
+                        }`}
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
+                          <GripVertical className="w-3.5 h-3.5 text-zinc-300 shrink-0" />
+                          <div className="w-8 h-8 rounded-lg bg-white border border-zinc-200 flex items-center justify-center font-black text-xs text-orange-600 shrink-0">
+                            {designer.name.split(' ').map((n) => n[0]).join('').substring(0, 2)}
+                          </div>
+                          <div className="min-w-0">
+                            <h5 className="text-xs font-black text-black truncate">{designer.name}</h5>
+                            <div className="flex items-center gap-1 text-[10px] font-semibold text-zinc-600">
+                              <Briefcase className="w-3 h-3 text-zinc-500 shrink-0" />
+                              <span className="truncate">{designer.role}</span>
+                            </div>
                           </div>
                         </div>
+                        <div className="flex items-center gap-1 shrink-0">
+                          <button
+                            onClick={() => onEditDesigner(designer)}
+                            title="Edit Designer"
+                            className="p-1.5 text-zinc-400 hover:text-orange-600 hover:bg-orange-50 rounded-md transition-colors cursor-pointer"
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            onClick={() => onDeleteDesigner(designer.id)}
+                            title="Delete Designer"
+                            className="p-1.5 text-zinc-400 hover:text-pink-600 hover:bg-pink-50 rounded-md transition-colors cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
                       </div>
-                      <div className="flex items-center gap-1 shrink-0">
-                        <button
-                          onClick={() => onEditDesigner(designer)}
-                          title="Edit Designer"
-                          className="p-1.5 text-zinc-400 hover:text-orange-600 hover:bg-orange-50 rounded-md transition-colors cursor-pointer"
-                        >
-                          <Pencil className="w-3.5 h-3.5" />
-                        </button>
-                        <button
-                          onClick={() => onDeleteDesigner(designer.id)}
-                          title="Delete Designer"
-                          className="p-1.5 text-zinc-400 hover:text-pink-600 hover:bg-pink-50 rounded-md transition-colors cursor-pointer"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               </div>
             );

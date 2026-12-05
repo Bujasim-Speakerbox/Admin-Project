@@ -16,6 +16,7 @@ import {
   Copy,
   Check,
   Lock,
+  GripVertical,
 } from 'lucide-react';
 import { Admin, DeviceAllocation, DeviceType } from '../types';
 
@@ -28,6 +29,7 @@ interface DeviceAllocationViewProps {
   onDeleteDevice: (deviceId: string) => void;
   onRequireAdminAuth: (action: () => void) => void;
   onLockSection?: () => void;
+  onReorderDevices?: (sourceId: string, targetId: string) => void;
 }
 
 export const DeviceAllocationView: React.FC<DeviceAllocationViewProps> = ({
@@ -38,6 +40,7 @@ export const DeviceAllocationView: React.FC<DeviceAllocationViewProps> = ({
   onDeleteDevice,
   onRequireAdminAuth,
   onLockSection,
+  onReorderDevices,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedAdminId, setSelectedAdminId] = useState<string>('all');
@@ -45,6 +48,39 @@ export const DeviceAllocationView: React.FC<DeviceAllocationViewProps> = ({
   const [selectedStatus, setSelectedStatus] = useState<string>('all');
   const [viewMode, setViewMode] = useState<'cards' | 'table'>('cards');
   const [copiedSimId, setCopiedSimId] = useState<string | null>(null);
+  const [draggedDeviceId, setDraggedDeviceId] = useState<string | null>(null);
+  const [dragOverDeviceId, setDragOverDeviceId] = useState<string | null>(null);
+
+  const handleDeviceDragStart = (e: React.DragEvent, deviceId: string) => {
+    if (!onReorderDevices) return;
+    setDraggedDeviceId(deviceId);
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/plain', deviceId);
+  };
+
+  const handleDeviceDragOver = (e: React.DragEvent, deviceId: string) => {
+    if (!draggedDeviceId || draggedDeviceId === deviceId) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+    if (dragOverDeviceId !== deviceId) {
+      setDragOverDeviceId(deviceId);
+    }
+  };
+
+  const handleDeviceDrop = (e: React.DragEvent, targetDeviceId: string) => {
+    e.preventDefault();
+    const sourceId = draggedDeviceId || e.dataTransfer.getData('text/plain');
+    if (sourceId && sourceId !== targetDeviceId && onReorderDevices) {
+      onReorderDevices(sourceId, targetDeviceId);
+    }
+    setDraggedDeviceId(null);
+    setDragOverDeviceId(null);
+  };
+
+  const handleDeviceDragEnd = () => {
+    setDraggedDeviceId(null);
+    setDragOverDeviceId(null);
+  };
 
   // Copy SIM number to clipboard with feedback
   const handleCopySim = (simNumber: string, id: string) => {
@@ -328,18 +364,39 @@ export const DeviceAllocationView: React.FC<DeviceAllocationViewProps> = ({
           {filteredDevices.map((device) => {
             const admin = admins.find((a) => a.id === device.adminId);
             const isCopied = copiedSimId === device.id;
+            const isDragging = draggedDeviceId === device.id;
+            const isDragTarget = dragOverDeviceId === device.id && draggedDeviceId !== device.id;
 
             return (
               <div
                 key={device.id}
                 id={`device-card-${device.id}`}
-                className="bg-white border border-zinc-200 hover:border-orange-300 rounded-2xl p-5 shadow-2xs hover:shadow-md transition-all flex flex-col justify-between"
+                draggable={Boolean(onReorderDevices)}
+                onDragStart={(e) => handleDeviceDragStart(e, device.id)}
+                onDragOver={(e) => handleDeviceDragOver(e, device.id)}
+                onDragLeave={() => {
+                  if (dragOverDeviceId === device.id) setDragOverDeviceId(null);
+                }}
+                onDrop={(e) => handleDeviceDrop(e, device.id)}
+                onDragEnd={handleDeviceDragEnd}
+                className={`group rounded-2xl p-5 border transition-all flex flex-col justify-between ${
+                  onReorderDevices ? 'cursor-grab active:cursor-grabbing' : ''
+                } ${
+                  isDragging
+                    ? 'opacity-45 border-dashed border-orange-400 bg-orange-50/30'
+                    : isDragTarget
+                    ? 'border-orange-500 ring-2 ring-orange-400/60 bg-orange-50/40 shadow-md'
+                    : 'bg-white border-zinc-200 hover:border-orange-300 shadow-2xs hover:shadow-md'
+                }`}
               >
                 <div>
-                  {/* Card Header: Status and Device Icon */}
+                  {/* Card Header: Drag Handle, Status and Device Icon */}
                   <div className="flex items-start justify-between gap-2 pb-3 border-b border-zinc-100">
-                    <div className="flex items-center gap-2.5">
-                      <div className="w-9 h-9 rounded-xl bg-orange-50 border border-orange-200 flex items-center justify-center">
+                    <div className="flex items-center gap-2">
+                      {onReorderDevices && (
+                        <GripVertical className="w-4 h-4 text-zinc-300 group-hover:text-zinc-500 shrink-0" />
+                      )}
+                      <div className="w-9 h-9 rounded-xl bg-orange-50 border border-orange-200 flex items-center justify-center shrink-0">
                         {getDeviceIcon(device.deviceType)}
                       </div>
                       <div>
@@ -489,15 +546,36 @@ export const DeviceAllocationView: React.FC<DeviceAllocationViewProps> = ({
                 {filteredDevices.map((device) => {
                   const admin = admins.find((a) => a.id === device.adminId);
                   const isCopied = copiedSimId === device.id;
+                  const isDragging = draggedDeviceId === device.id;
+                  const isDragTarget = dragOverDeviceId === device.id && draggedDeviceId !== device.id;
 
                   return (
                     <tr
                       key={device.id}
-                      className="hover:bg-orange-50/20 transition-colors"
+                      draggable={Boolean(onReorderDevices)}
+                      onDragStart={(e) => handleDeviceDragStart(e, device.id)}
+                      onDragOver={(e) => handleDeviceDragOver(e, device.id)}
+                      onDragLeave={() => {
+                        if (dragOverDeviceId === device.id) setDragOverDeviceId(null);
+                      }}
+                      onDrop={(e) => handleDeviceDrop(e, device.id)}
+                      onDragEnd={handleDeviceDragEnd}
+                      className={`transition-colors ${
+                        onReorderDevices ? 'cursor-grab active:cursor-grabbing' : ''
+                      } ${
+                        isDragging
+                          ? 'opacity-45 bg-orange-50/40'
+                          : isDragTarget
+                          ? 'bg-orange-50/70 outline outline-2 -outline-offset-2 outline-orange-500'
+                          : 'hover:bg-orange-50/20'
+                      }`}
                     >
                       {/* Admin Name */}
                       <td className="px-5 py-4 whitespace-nowrap">
-                        <div className="flex items-center gap-2.5">
+                        <div className="flex items-center gap-2">
+                          {onReorderDevices && (
+                            <GripVertical className="w-3.5 h-3.5 text-zinc-300 hover:text-zinc-500 shrink-0" />
+                          )}
                           <div
                             className="w-7 h-7 rounded-lg flex items-center justify-center text-xs font-bold text-white shrink-0"
                             style={{ backgroundColor: admin?.color || '#f97316' }}

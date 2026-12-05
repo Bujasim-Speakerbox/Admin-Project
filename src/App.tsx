@@ -45,6 +45,12 @@ import { SectionLockScreen } from './components/SectionLockScreen';
 import { AdminDesignerAllotment } from './components/AdminDesignerAllotment';
 import { ActiveTab, Admin, Project, ProjectStatus, Designer, ProjectType, ClientMovement, ClientMovementType, DeviceAllocation, TeamMember } from './types';
 import { INITIAL_ADMINS, INITIAL_PROJECTS, INITIAL_DESIGNERS, INITIAL_CLIENT_MOVEMENTS, INITIAL_DEVICES, INITIAL_TEAM_MEMBERS } from './data/initialData';
+import {
+  reorderByIds,
+  moveProjectCard,
+  moveDesignerCard,
+  moveClientMovementCard,
+} from './utils/reorder';
 import { FolderKanban, UserPlus, Columns, Rows, FileSpreadsheet, AlertCircle, X, Code2 } from 'lucide-react';
 
 const STORAGE_KEYS = {
@@ -696,6 +702,47 @@ export default function App() {
     });
   };
 
+  const handleReorderAdmins = (sourceAdminId: string, targetAdminId: string) => {
+    requireAdminAuth(() => {
+      const nextAdmins = reorderByIds<Admin>(admins, sourceAdminId, targetAdminId);
+      if (nextAdmins === admins) return;
+      setAdmins(nextAdmins);
+      if (isSheetWriteReady) {
+        runSheetWrite(writeAdminsToSheet(webAppUrl, nextAdmins), 'reordering admins');
+      }
+    });
+  };
+
+  const handleMoveProjectCard = (
+    sourceProjectId: string,
+    targetAdminId: string,
+    targetProjectId?: string
+  ) => {
+    requireAdminAuth(() => {
+      const nextProjects = moveProjectCard(
+        projects,
+        sourceProjectId,
+        targetAdminId,
+        targetProjectId
+      );
+      setProjects(nextProjects);
+      if (isSheetWriteReady) {
+        runSheetWrite(writeProjectsToSheet(webAppUrl, nextProjects), 'moving project card');
+      }
+    });
+  };
+
+  const handleReorderProjects = (sourceProjectId: string, targetProjectId: string) => {
+    requireAdminAuth(() => {
+      const nextProjects = reorderByIds<Project>(projects, sourceProjectId, targetProjectId);
+      if (nextProjects === projects) return;
+      setProjects(nextProjects);
+      if (isSheetWriteReady) {
+        runSheetWrite(writeProjectsToSheet(webAppUrl, nextProjects), 'reordering projects');
+      }
+    });
+  };
+
   // --- CRUD Operations for Designers ---
   const handleOpenAddDesigner = (adminId?: string) => {
     requireAdminAuth(() => {
@@ -760,6 +807,30 @@ export default function App() {
           }
         },
       });
+    });
+  };
+
+  const handleMoveDesignerCard = (
+    sourceDesignerId: string,
+    sourceAdminId: string | null,
+    targetAdminId: string | null,
+    targetDesignerId?: string
+  ) => {
+    requireAdminAuth(() => {
+      const nextDesigners = moveDesignerCard(
+        designers,
+        sourceDesignerId,
+        sourceAdminId,
+        targetAdminId,
+        targetDesignerId
+      );
+      setDesigners(nextDesigners);
+      if (isSheetWriteReady) {
+        runSheetWrite(
+          writeDesignersToSheet(webAppUrl, nextDesigners),
+          'moving designer card'
+        );
+      }
     });
   };
 
@@ -837,6 +908,33 @@ export default function App() {
     });
   };
 
+  const handleMoveClientMovement = (
+    sourceId: string,
+    targetMonth: string,
+    targetClientType: ClientMovementType,
+    targetId?: string
+  ) => {
+    if (!unlockedSections.clients) {
+      setActiveTab('clients');
+      return;
+    }
+    const nextMovements = moveClientMovementCard(
+      movements,
+      sourceId,
+      targetMonth,
+      targetClientType,
+      targetId
+    );
+    if (nextMovements === movements) return;
+    setMovements(nextMovements);
+    if (isSheetWriteReady) {
+      runSheetWrite(
+        writeMovementsToSheet(webAppUrl, nextMovements),
+        'reordering client movements'
+      );
+    }
+  };
+
   // --- CRUD Operations for Device Allocations (Protected by Device Allocation Passcode) ---
   const handleOpenAddDevice = (adminId?: string) => {
     if (!unlockedSections.devices) {
@@ -911,6 +1009,22 @@ export default function App() {
     });
   };
 
+  const handleReorderDevices = (sourceId: string, targetId: string) => {
+    if (!unlockedSections.devices) {
+      setActiveTab('devices');
+      return;
+    }
+    const nextDevices = reorderByIds<DeviceAllocation>(devices, sourceId, targetId);
+    if (nextDevices === devices) return;
+    setDevices(nextDevices);
+    if (isSheetWriteReady) {
+      runSheetWrite(
+        writeDevicesToSheet(webAppUrl, nextDevices),
+        'reordering devices'
+      );
+    }
+  };
+
   // --- CRUD Operations for Team Details (Protected by Team Details Passcode) ---
   const handleOpenAddTeamMember = () => {
     if (!unlockedSections.team) {
@@ -981,6 +1095,22 @@ export default function App() {
         }
       },
     });
+  };
+
+  const handleReorderTeamMembers = (sourceId: string, targetId: string) => {
+    if (!unlockedSections.team) {
+      setActiveTab('team');
+      return;
+    }
+    const nextMembers = reorderByIds<TeamMember>(teamMembers, sourceId, targetId);
+    if (nextMembers === teamMembers) return;
+    setTeamMembers(nextMembers);
+    if (isSheetWriteReady) {
+      runSheetWrite(
+        writeTeamMembersToSheet(webAppUrl, nextMembers),
+        'reordering team members'
+      );
+    }
   };
 
   // Clear all data in every section (and connected Google Sheet while keeping Settings)
@@ -1249,6 +1379,8 @@ export default function App() {
                       onDeleteProject={handleDeleteProject}
                       onQuickStatusChange={handleQuickStatusChange}
                       onOpenAddAdmin={handleOpenAddAdmin}
+                      onReorderAdmins={handleReorderAdmins}
+                      onMoveProjectCard={handleMoveProjectCard}
                     />
                   ) : (
                     <div className="space-y-4">
@@ -1266,6 +1398,8 @@ export default function App() {
                             onAddProjectForAdmin={(adminId) => handleOpenAddProject(adminId, 'social_media')}
                             onEditProject={handleEditProject}
                             onDeleteProject={handleDeleteProject}
+                            onReorderAdmins={handleReorderAdmins}
+                            onMoveProjectCard={handleMoveProjectCard}
                           />
                         );
                       })}
@@ -1301,6 +1435,8 @@ export default function App() {
                       onDeleteProject={handleDeleteProject}
                       onQuickStatusChange={handleQuickStatusChange}
                       onOpenAddAdmin={handleOpenAddAdmin}
+                      onReorderAdmins={handleReorderAdmins}
+                      onMoveProjectCard={handleMoveProjectCard}
                     />
                   ) : (
                     <div className="space-y-4">
@@ -1318,6 +1454,8 @@ export default function App() {
                             onAddProjectForAdmin={(adminId) => handleOpenAddProject(adminId, 'branding')}
                             onEditProject={handleEditProject}
                             onDeleteProject={handleDeleteProject}
+                            onReorderAdmins={handleReorderAdmins}
+                            onMoveProjectCard={handleMoveProjectCard}
                           />
                         );
                       })}
@@ -1334,6 +1472,8 @@ export default function App() {
               onAddDesignerForAdmin={(adminId) => handleOpenAddDesigner(adminId)}
               onEditDesigner={handleEditDesigner}
               onDeleteDesigner={handleDeleteDesigner}
+              onReorderAdmins={handleReorderAdmins}
+              onMoveDesignerCard={handleMoveDesignerCard}
             />
           </div>
         )}
@@ -1348,6 +1488,7 @@ export default function App() {
             onEditProject={handleEditProject}
             onDeleteProject={handleDeleteProject}
             onQuickStatusChange={handleQuickStatusChange}
+            onReorderProjects={handleReorderProjects}
           />
         )}
 
@@ -1384,6 +1525,7 @@ export default function App() {
               onLockSection={() =>
                 setUnlockedSections((prev) => ({ ...prev, clients: false }))
               }
+              onMoveClientMovement={handleMoveClientMovement}
             />
           )
         )}
@@ -1420,6 +1562,7 @@ export default function App() {
               onLockSection={() =>
                 setUnlockedSections((prev) => ({ ...prev, devices: false }))
               }
+              onReorderDevices={handleReorderDevices}
             />
           )
         )}
@@ -1455,6 +1598,7 @@ export default function App() {
               onLockSection={() =>
                 setUnlockedSections((prev) => ({ ...prev, team: false }))
               }
+              onReorderTeamMembers={handleReorderTeamMembers}
             />
           )
         )}

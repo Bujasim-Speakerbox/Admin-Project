@@ -8,9 +8,12 @@ import {
   Plus,
   Clock,
   Calendar,
-  Layers
+  Layers,
+  GripVertical,
+  LayoutGrid,
+  Table as TableIcon,
 } from 'lucide-react';
-import { Admin, Project, ProjectStatus, ProjectPriority, BillingCycle } from '../types';
+import { Admin, Project, ProjectStatus, BillingCycle } from '../types';
 
 interface ProjectsViewProps {
   projects: Project[];
@@ -20,6 +23,7 @@ interface ProjectsViewProps {
   onEditProject: (project: Project) => void;
   onDeleteProject: (projectId: string) => void;
   onQuickStatusChange: (projectId: string, status: ProjectStatus) => void;
+  onReorderProjects?: (sourceProjectId: string, targetProjectId: string) => void;
 }
 
 export const BILLING_CYCLE_ORDER: Record<string, number> = {
@@ -62,14 +66,18 @@ export const ProjectsView: React.FC<ProjectsViewProps> = ({
   onAddProject,
   onEditProject,
   onDeleteProject,
+  onReorderProjects,
 }) => {
   const [selectedAdminId, setSelectedAdminId] = useState<string>('all');
   const [selectedType, setSelectedType] = useState<string>('all');
   const [selectedCycle, setSelectedCycle] = useState<string>('all');
   const [selectedStatus, setSelectedStatus] = useState<string>('all');
   const [selectedPriority, setSelectedPriority] = useState<string>('all');
+  const [viewMode, setViewMode] = useState<'table' | 'cards'>('table');
+  const [draggedProjectId, setDraggedProjectId] = useState<string | null>(null);
+  const [dragOverProjectId, setDragOverProjectId] = useState<string | null>(null);
   // Default to 'billing_cycle' order as requested
-  const [sortBy, setSortBy] = useState<'billing_cycle' | 'name' | 'admin' | 'status' | 'priority'>('billing_cycle');
+  const [sortBy, setSortBy] = useState<'billing_cycle' | 'custom' | 'name' | 'admin' | 'status' | 'priority'>('billing_cycle');
 
   const formatDateBadge = (dateString?: string) => {
     if (!dateString) return '';
@@ -131,26 +139,61 @@ export const ProjectsView: React.FC<ProjectsViewProps> = ({
     return matchesSearch && matchesAdmin && matchesType && matchesCycle && matchesStatus && matchesPriority;
   });
 
-  // Sorting: Default and strictly in billing cycle order (1 to 30/31, 5 to 5, 10 to 10, 15 to 15, 20 to 20, 25 to 25)
-  const sortedProjects = [...filteredProjects].sort((a, b) => {
-    if (sortBy === 'billing_cycle') {
-      const cycleA = getProjectCycle(a);
-      const cycleB = getProjectCycle(b);
-      const orderA = BILLING_CYCLE_ORDER[cycleA] || 99;
-      const orderB = BILLING_CYCLE_ORDER[cycleB] || 99;
-      if (orderA !== orderB) return orderA - orderB;
-      return a.name.localeCompare(b.name);
+  // Sorting: Default in billing cycle order, or preserve manual drag order when 'custom' is active
+  const sortedProjects =
+    sortBy === 'custom'
+      ? filteredProjects
+      : [...filteredProjects].sort((a, b) => {
+          if (sortBy === 'billing_cycle') {
+            const cycleA = getProjectCycle(a);
+            const cycleB = getProjectCycle(b);
+            const orderA = BILLING_CYCLE_ORDER[cycleA] || 99;
+            const orderB = BILLING_CYCLE_ORDER[cycleB] || 99;
+            if (orderA !== orderB) return orderA - orderB;
+            return a.name.localeCompare(b.name);
+          }
+          if (sortBy === 'name') return a.name.localeCompare(b.name);
+          if (sortBy === 'status') return a.status.localeCompare(b.status);
+          if (sortBy === 'priority') return a.priority.localeCompare(b.priority);
+          if (sortBy === 'admin') {
+            const adminA = admins.find((ad) => ad.id === a.adminId)?.name || '';
+            const adminB = admins.find((ad) => ad.id === b.adminId)?.name || '';
+            return adminA.localeCompare(adminB);
+          }
+          return 0;
+        });
+
+  const handleProjectDragStart = (e: React.DragEvent, projectId: string) => {
+    if (!onReorderProjects) return;
+    setDraggedProjectId(projectId);
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/plain', projectId);
+  };
+
+  const handleProjectDragOver = (e: React.DragEvent, projectId: string) => {
+    if (!draggedProjectId || draggedProjectId === projectId) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+    if (dragOverProjectId !== projectId) {
+      setDragOverProjectId(projectId);
     }
-    if (sortBy === 'name') return a.name.localeCompare(b.name);
-    if (sortBy === 'status') return a.status.localeCompare(b.status);
-    if (sortBy === 'priority') return a.priority.localeCompare(b.priority);
-    if (sortBy === 'admin') {
-      const adminA = admins.find((ad) => ad.id === a.adminId)?.name || '';
-      const adminB = admins.find((ad) => ad.id === b.adminId)?.name || '';
-      return adminA.localeCompare(adminB);
+  };
+
+  const handleProjectDrop = (e: React.DragEvent, targetProjectId: string) => {
+    e.preventDefault();
+    const sourceId = draggedProjectId || e.dataTransfer.getData('text/plain');
+    if (sourceId && sourceId !== targetProjectId && onReorderProjects) {
+      setSortBy('custom');
+      onReorderProjects(sourceId, targetProjectId);
     }
-    return 0;
-  });
+    setDraggedProjectId(null);
+    setDragOverProjectId(null);
+  };
+
+  const handleProjectDragEnd = () => {
+    setDraggedProjectId(null);
+    setDragOverProjectId(null);
+  };
 
   // Unique billing cycle counts for quick overview
   const cycleCounts = {
@@ -282,23 +325,53 @@ export const ProjectsView: React.FC<ProjectsViewProps> = ({
           </select>
         </div>
 
-        {/* Sorting & Add Project */}
-        <div className="flex items-center justify-between w-full md:w-auto gap-3">
+        {/* Sorting, View Mode & Add Project */}
+        <div className="flex items-center justify-between w-full md:w-auto gap-2.5 flex-wrap">
           <div className="flex items-center gap-1.5">
             <ArrowUpDown className="w-3.5 h-3.5 text-zinc-500" />
             <span className="text-xs text-zinc-600 font-medium">Sort:</span>
             <select
               id="sort-projects-select"
               value={sortBy}
-              onChange={(e) => setSortBy(e.target.value as any)}
+              onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
               className="text-xs bg-zinc-50 border border-zinc-300 rounded-xl px-3 py-2 text-black font-bold focus:outline-none focus:ring-2 focus:ring-orange-500 cursor-pointer"
             >
               <option value="billing_cycle">Billing Cycle Order (1-30/31, 5-5, 10-10, 15-15, 20-20, 25-25)</option>
+              <option value="custom">Custom Drag Order</option>
               <option value="name">Project Name</option>
               <option value="admin">Assigned Admin</option>
               <option value="status">Status</option>
               <option value="priority">Partnership Level</option>
             </select>
+          </div>
+
+          <div className="flex items-center bg-zinc-100 border border-zinc-200 rounded-xl p-1 shadow-2xs">
+            <button
+              id="projects-view-cards-btn"
+              type="button"
+              onClick={() => setViewMode('cards')}
+              title="Cards Grid View (Drag Up, Down, Left, Right)"
+              className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
+                viewMode === 'cards'
+                  ? 'bg-white text-orange-600 shadow-xs'
+                  : 'text-zinc-600 hover:text-black'
+              }`}
+            >
+              <LayoutGrid className="w-4 h-4" />
+            </button>
+            <button
+              id="projects-view-table-btn"
+              type="button"
+              onClick={() => setViewMode('table')}
+              title="Table View (Drag Up & Down)"
+              className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
+                viewMode === 'table'
+                  ? 'bg-white text-orange-600 shadow-xs'
+                  : 'text-zinc-600 hover:text-black'
+              }`}
+            >
+              <TableIcon className="w-4 h-4" />
+            </button>
           </div>
 
           <button
@@ -321,12 +394,16 @@ export const ProjectsView: React.FC<ProjectsViewProps> = ({
             <span className="ml-1.5 text-orange-600 font-bold">({selectedCycle} cycle)</span>
           )}
         </p>
-        {sortBy === 'billing_cycle' && (
+        {sortBy === 'billing_cycle' ? (
           <p className="text-[11px] font-bold text-orange-700 bg-orange-50 border border-orange-200 px-2.5 py-0.5 rounded-full flex items-center gap-1.5">
             <Layers className="w-3 h-3 text-orange-600" />
             <span>Billing Cycle Order: 1-30/31 → 5-5 → 10-10 → 15-15 → 20-20 → 25-25</span>
           </p>
-        )}
+        ) : sortBy === 'custom' ? (
+          <p className="text-[11px] font-semibold text-orange-700">
+            Custom Drag Order active · drag any {viewMode === 'cards' ? 'card up, down, left, or right' : 'row up or down'}
+          </p>
+        ) : null}
       </div>
 
       {/* Projects Table / List */}
@@ -366,6 +443,127 @@ export const ProjectsView: React.FC<ProjectsViewProps> = ({
             </button>
           )}
         </div>
+      ) : viewMode === 'cards' ? (
+        /* CARDS GRID VIEW (Drag Up, Down, Left, Right) */
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {sortedProjects.map((project) => {
+            const admin = admins.find((a) => a.id === project.adminId);
+            const cycle = getProjectCycle(project);
+            const isDragging = draggedProjectId === project.id;
+            const isDragTarget = dragOverProjectId === project.id && draggedProjectId !== project.id;
+
+            return (
+              <div
+                key={project.id}
+                id={`dir-project-card-${project.id}`}
+                draggable={Boolean(onReorderProjects)}
+                onDragStart={(e) => handleProjectDragStart(e, project.id)}
+                onDragOver={(e) => handleProjectDragOver(e, project.id)}
+                onDragLeave={() => {
+                  if (dragOverProjectId === project.id) setDragOverProjectId(null);
+                }}
+                onDrop={(e) => handleProjectDrop(e, project.id)}
+                onDragEnd={handleProjectDragEnd}
+                className={`group rounded-2xl p-4 border transition-all flex flex-col justify-between ${
+                  onReorderProjects ? 'cursor-grab active:cursor-grabbing' : ''
+                } ${
+                  isDragging
+                    ? 'opacity-45 border-dashed border-orange-400 bg-orange-50/30'
+                    : isDragTarget
+                    ? 'border-orange-500 ring-2 ring-orange-400/60 bg-orange-50/40 shadow-md'
+                    : 'bg-white border-zinc-200 hover:border-orange-300 shadow-2xs hover:shadow-md'
+                }`}
+              >
+                <div>
+                  <div className="flex items-start justify-between gap-2 pb-2.5 border-b border-zinc-100">
+                    <div className="flex items-center gap-2 min-w-0">
+                      {onReorderProjects && (
+                        <GripVertical className="w-4 h-4 text-zinc-300 group-hover:text-zinc-500 shrink-0" />
+                      )}
+                      <div className="min-w-0">
+                        <h3 className="text-sm font-black text-black truncate">
+                          {project.name}
+                        </h3>
+                        {project.category && (
+                          <p className="text-[11px] text-zinc-500 truncate mt-0.5">
+                            {project.category}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-0.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => onEditProject(project)}
+                        className="p-1.5 text-zinc-500 hover:text-orange-600 hover:bg-orange-50 rounded-lg transition-colors cursor-pointer"
+                        title="Edit Project"
+                      >
+                        <Edit2 className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onDeleteProject(project.id)}
+                        className="p-1.5 text-zinc-500 hover:text-pink-600 hover:bg-pink-50 rounded-lg transition-colors cursor-pointer"
+                        title="Delete Project"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center flex-wrap gap-1.5 mt-3">
+                    <span
+                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold border font-mono ${getCycleBadgeColor(
+                        cycle
+                      )}`}
+                    >
+                      <Calendar className="w-3 h-3 shrink-0" />
+                      <span>{cycle}</span>
+                    </span>
+                    <span
+                      className={`text-[11px] font-bold px-2 py-0.5 rounded-md border ${
+                        project.priority === 'Leadership'
+                          ? 'bg-pink-50 text-pink-700 border-pink-200'
+                          : project.priority === 'Strategic'
+                          ? 'bg-purple-50 text-purple-700 border-purple-200'
+                          : project.priority === 'Content'
+                          ? 'bg-orange-50 text-orange-700 border-orange-200'
+                          : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                      }`}
+                    >
+                      {project.priority}
+                    </span>
+                    {project.projectType === 'branding' && (
+                      <span className="text-[10px] px-1.5 py-0.5 rounded-md font-bold bg-pink-50 text-pink-700 border border-pink-200">
+                        Branding
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between gap-2 mt-3 pt-2.5 border-t border-zinc-100 text-xs">
+                  {admin ? (
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <span
+                        className="w-2.5 h-2.5 rounded-full shrink-0"
+                        style={{ backgroundColor: admin.color }}
+                      />
+                      <span className="font-bold text-black truncate">{admin.name}</span>
+                    </div>
+                  ) : (
+                    <span className="text-zinc-400 italic">Unassigned</span>
+                  )}
+
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold text-zinc-600 bg-zinc-100 border border-zinc-200 shrink-0">
+                    <Clock className="w-3 h-3 text-zinc-400" />
+                    <span>{formatProjectDates(project)}</span>
+                  </span>
+                </div>
+              </div>
+            );
+          })}
+        </div>
       ) : (
         <div className="bg-white rounded-2xl border border-zinc-200 shadow-xs overflow-hidden">
           <div className="overflow-x-auto">
@@ -383,6 +581,8 @@ export const ProjectsView: React.FC<ProjectsViewProps> = ({
                 {sortedProjects.map((project, index) => {
                   const admin = admins.find((a) => a.id === project.adminId);
                   const cycle = getProjectCycle(project);
+                  const isDragging = draggedProjectId === project.id;
+                  const isDragTarget = dragOverProjectId === project.id && draggedProjectId !== project.id;
                   
                   // When sorted by billing_cycle, render a separator header when moving to next cycle group
                   const prevProject = index > 0 ? sortedProjects[index - 1] : null;
@@ -405,11 +605,32 @@ export const ProjectsView: React.FC<ProjectsViewProps> = ({
                           </td>
                         </tr>
                       )}
-                      <tr className="hover:bg-orange-50/20 transition-colors">
+                      <tr
+                        draggable={Boolean(onReorderProjects)}
+                        onDragStart={(e) => handleProjectDragStart(e, project.id)}
+                        onDragOver={(e) => handleProjectDragOver(e, project.id)}
+                        onDragLeave={() => {
+                          if (dragOverProjectId === project.id) setDragOverProjectId(null);
+                        }}
+                        onDrop={(e) => handleProjectDrop(e, project.id)}
+                        onDragEnd={handleProjectDragEnd}
+                        className={`transition-colors ${
+                          onReorderProjects ? 'cursor-grab active:cursor-grabbing' : ''
+                        } ${
+                          isDragging
+                            ? 'opacity-45 bg-orange-50/40'
+                            : isDragTarget
+                            ? 'bg-orange-50/70 outline outline-2 -outline-offset-2 outline-orange-500'
+                            : 'hover:bg-orange-50/20'
+                        }`}
+                      >
                         {/* Project Name & Category with Date */}
                         <td className="py-3.5 px-4 font-bold text-black">
                           <div className="flex items-center justify-between gap-2 max-w-lg">
                             <div className="flex items-center gap-2 min-w-0">
+                              {onReorderProjects && (
+                                <GripVertical className="w-3.5 h-3.5 text-zinc-300 hover:text-zinc-500 shrink-0" />
+                              )}
                               <span className="truncate">{project.name}</span>
                               {project.projectType === 'branding' && (
                                 <span className="text-[10px] px-1.5 py-0.5 rounded-md font-bold bg-pink-50 text-pink-700 border border-pink-200 shrink-0">

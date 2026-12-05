@@ -9,9 +9,10 @@ import {
   Tag,
   LayoutList,
   LayoutGrid,
-  Clock
+  Clock,
+  GripVertical
 } from 'lucide-react';
-import { Admin, Project, ProjectStatus, ProjectPriority } from '../types';
+import { Admin, Project, ProjectPriority, ProjectStatus } from '../types';
 
 interface AdminCardProps {
   admin: Admin;
@@ -21,6 +22,12 @@ interface AdminCardProps {
   onAddProjectForAdmin: (adminId: string) => void;
   onEditProject: (project: Project) => void;
   onDeleteProject: (projectId: string) => void;
+  onReorderAdmins?: (sourceAdminId: string, targetAdminId: string) => void;
+  onMoveProjectCard?: (
+    sourceProjectId: string,
+    targetAdminId: string,
+    targetProjectId?: string
+  ) => void;
 }
 
 export const AdminCard: React.FC<AdminCardProps> = ({
@@ -31,10 +38,14 @@ export const AdminCard: React.FC<AdminCardProps> = ({
   onAddProjectForAdmin,
   onEditProject,
   onDeleteProject,
+  onReorderAdmins,
+  onMoveProjectCard,
 }) => {
   const [isExpanded, setIsExpanded] = useState(true);
   const [showAdminMenu, setShowAdminMenu] = useState(false);
   const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
+  const [isCardOver, setIsCardOver] = useState(false);
+  const [dragOverProjectId, setDragOverProjectId] = useState<string | null>(null);
 
   const formatDateBadge = (dateString?: string) => {
     if (!dateString) return '';
@@ -87,13 +98,52 @@ export const AdminCard: React.FC<AdminCardProps> = ({
   };
 
   return (
-    <div id={`admin-card-${admin.id}`} className="bg-white rounded-2xl border border-zinc-200 shadow-sm hover:border-zinc-300 transition-all overflow-hidden">
+    <div
+      id={`admin-card-${admin.id}`}
+      draggable
+      onDragStart={(e) => {
+        e.dataTransfer.effectAllowed = 'move';
+        e.dataTransfer.setData('text/x-row-admin-id', admin.id);
+      }}
+      onDragOver={(e) => {
+        const types = e.dataTransfer.types;
+        if (types.includes('text/x-row-admin-id') || types.includes('text/x-row-project-id')) {
+          e.preventDefault();
+          e.dataTransfer.dropEffect = 'move';
+          setIsCardOver(true);
+        }
+      }}
+      onDragLeave={() => setIsCardOver(false)}
+      onDrop={(e) => {
+        setIsCardOver(false);
+        const sourceAdminId = e.dataTransfer.getData('text/x-row-admin-id');
+        const sourceProjectId = e.dataTransfer.getData('text/x-row-project-id');
+        if (sourceProjectId && onMoveProjectCard) {
+          e.preventDefault();
+          onMoveProjectCard(sourceProjectId, admin.id);
+        } else if (sourceAdminId && sourceAdminId !== admin.id && onReorderAdmins) {
+          e.preventDefault();
+          onReorderAdmins(sourceAdminId, admin.id);
+        }
+      }}
+      onDragEnd={() => {
+        setIsCardOver(false);
+        setDragOverProjectId(null);
+      }}
+      className={`bg-white rounded-2xl border shadow-sm transition-all overflow-hidden ${
+        isCardOver
+          ? 'border-orange-500 ring-2 ring-orange-400/50'
+          : 'border-zinc-200 hover:border-zinc-300'
+      }`}
+    >
       {/* Admin Card Header */}
       <div 
-        className="p-4 sm:p-5 border-b border-zinc-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white"
+        className="p-4 sm:p-5 border-b border-zinc-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white cursor-grab active:cursor-grabbing"
         style={{ borderLeft: `6px solid ${admin.color}` }}
+        title="Drag row up or down to reorder"
       >
         <div className="flex items-center space-x-3">
+          <GripVertical className="w-4 h-4 text-zinc-400 shrink-0" />
           <div 
             className="w-12 h-12 rounded-xl flex items-center justify-center font-bold text-white text-lg shadow-sm shrink-0"
             style={{ backgroundColor: admin.color }}
@@ -240,9 +290,39 @@ export const AdminCard: React.FC<AdminCardProps> = ({
                   <div
                     key={project.id}
                     id={`project-item-${project.id}`}
-                    className="bg-white border border-zinc-200 hover:border-orange-300 p-3 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-all group hover:bg-orange-50/20 shadow-xs"
+                    draggable
+                    onDragStart={(e) => {
+                      e.stopPropagation();
+                      e.dataTransfer.effectAllowed = 'move';
+                      e.dataTransfer.setData('text/x-row-project-id', project.id);
+                    }}
+                    onDragOver={(e) => {
+                      if (e.dataTransfer.types.includes('text/x-row-project-id')) {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        e.dataTransfer.dropEffect = 'move';
+                        setDragOverProjectId(project.id);
+                      }
+                    }}
+                    onDragLeave={() => setDragOverProjectId(null)}
+                    onDrop={(e) => {
+                      const sourceProjectId = e.dataTransfer.getData('text/x-row-project-id');
+                      if (sourceProjectId && onMoveProjectCard) {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        setDragOverProjectId(null);
+                        onMoveProjectCard(sourceProjectId, admin.id, project.id);
+                      }
+                    }}
+                    onDragEnd={() => setDragOverProjectId(null)}
+                    className={`bg-white border p-3 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-all group hover:bg-orange-50/20 shadow-xs cursor-grab active:cursor-grabbing ${
+                      dragOverProjectId === project.id
+                        ? 'border-orange-500 ring-2 ring-orange-400/50 bg-orange-50/50'
+                        : 'border-zinc-200 hover:border-orange-300'
+                    }`}
                   >
                     <div className="flex items-center gap-3 min-w-0">
+                      <GripVertical className="w-3.5 h-3.5 text-zinc-300 group-hover:text-orange-500 shrink-0" />
                       <div className="w-2.5 h-2.5 rounded-full bg-orange-500 shrink-0" />
                       <div className="min-w-0">
                         <div className="flex items-center gap-2 flex-wrap">
@@ -295,11 +375,41 @@ export const AdminCard: React.FC<AdminCardProps> = ({
                   <div
                     key={project.id}
                     id={`project-card-${project.id}`}
-                    className="bg-white rounded-xl border border-zinc-200 p-3.5 flex flex-col justify-between hover:border-orange-300 hover:bg-orange-50/20 transition-all group shadow-xs"
+                    draggable
+                    onDragStart={(e) => {
+                      e.stopPropagation();
+                      e.dataTransfer.effectAllowed = 'move';
+                      e.dataTransfer.setData('text/x-row-project-id', project.id);
+                    }}
+                    onDragOver={(e) => {
+                      if (e.dataTransfer.types.includes('text/x-row-project-id')) {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        e.dataTransfer.dropEffect = 'move';
+                        setDragOverProjectId(project.id);
+                      }
+                    }}
+                    onDragLeave={() => setDragOverProjectId(null)}
+                    onDrop={(e) => {
+                      const sourceProjectId = e.dataTransfer.getData('text/x-row-project-id');
+                      if (sourceProjectId && onMoveProjectCard) {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        setDragOverProjectId(null);
+                        onMoveProjectCard(sourceProjectId, admin.id, project.id);
+                      }
+                    }}
+                    onDragEnd={() => setDragOverProjectId(null)}
+                    className={`bg-white rounded-xl border p-3.5 flex flex-col justify-between hover:bg-orange-50/20 transition-all group shadow-xs cursor-grab active:cursor-grabbing ${
+                      dragOverProjectId === project.id
+                        ? 'border-orange-500 ring-2 ring-orange-400/50 bg-orange-50/50'
+                        : 'border-zinc-200 hover:border-orange-300'
+                    }`}
                   >
                     <div>
                       <div className="flex items-start justify-between gap-2 mb-2">
                         <div className="flex items-center gap-2 flex-wrap min-w-0">
+                          <GripVertical className="w-3.5 h-3.5 text-zinc-300 group-hover:text-orange-500 shrink-0" />
                           <h4 className="text-sm font-black text-black group-hover:text-orange-600 transition-colors truncate">
                             {project.name}
                           </h4>

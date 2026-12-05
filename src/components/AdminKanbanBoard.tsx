@@ -1,5 +1,5 @@
-import React from 'react';
-import { AdminKanbanColumn } from './AdminKanbanColumn';
+import React, { useState } from 'react';
+import { AdminKanbanColumn, KanbanDragItem } from './AdminKanbanColumn';
 import { Admin, Project, ProjectStatus, ProjectType } from '../types';
 import { UserPlus } from 'lucide-react';
 
@@ -14,6 +14,12 @@ interface AdminKanbanBoardProps {
   onDeleteProject: (projectId: string) => void;
   onQuickStatusChange: (projectId: string, status: ProjectStatus) => void;
   onOpenAddAdmin: () => void;
+  onReorderAdmins?: (sourceAdminId: string, targetAdminId: string) => void;
+  onMoveProjectCard?: (
+    sourceProjectId: string,
+    targetAdminId: string,
+    targetProjectId?: string
+  ) => void;
 }
 
 export const AdminKanbanBoard: React.FC<AdminKanbanBoardProps> = ({
@@ -27,7 +33,43 @@ export const AdminKanbanBoard: React.FC<AdminKanbanBoardProps> = ({
   onDeleteProject,
   onQuickStatusChange,
   onOpenAddAdmin,
+  onReorderAdmins,
+  onMoveProjectCard,
 }) => {
+  const [draggedItem, setDraggedItem] = useState<KanbanDragItem>(null);
+  const [dragOverColumnId, setDragOverColumnId] = useState<string | null>(null);
+  const [dragOverProjectId, setDragOverProjectId] = useState<string | null>(null);
+
+  const resetDrag = () => {
+    setDraggedItem(null);
+    setDragOverColumnId(null);
+    setDragOverProjectId(null);
+  };
+
+  const handleDropOnColumn = (targetAdminId: string) => {
+    if (!draggedItem) {
+      resetDrag();
+      return;
+    }
+    if (draggedItem.kind === 'column') {
+      if (draggedItem.adminId !== targetAdminId && onReorderAdmins) {
+        onReorderAdmins(draggedItem.adminId, targetAdminId);
+      }
+    } else if (draggedItem.kind === 'project') {
+      if (onMoveProjectCard) {
+        onMoveProjectCard(draggedItem.projectId, targetAdminId);
+      }
+    }
+    resetDrag();
+  };
+
+  const handleDropOnProject = (targetAdminId: string, targetProjectId: string) => {
+    if (draggedItem?.kind === 'project' && onMoveProjectCard) {
+      onMoveProjectCard(draggedItem.projectId, targetAdminId, targetProjectId);
+    }
+    resetDrag();
+  };
+
   return (
     <div className="w-full">
       {/* Kanban Board Horizontal Scrolling Column Layout */}
@@ -49,6 +91,26 @@ export const AdminKanbanBoard: React.FC<AdminKanbanBoardProps> = ({
               onEditProject={onEditProject}
               onDeleteProject={onDeleteProject}
               onQuickStatusChange={onQuickStatusChange}
+              draggedItem={draggedItem}
+              dragOverColumnId={dragOverColumnId}
+              dragOverProjectId={dragOverProjectId}
+              onDragStartColumn={(adminId) =>
+                setDraggedItem({ kind: 'column', adminId })
+              }
+              onDragStartProject={(projectId, fromAdminId) =>
+                setDraggedItem({ kind: 'project', projectId, fromAdminId })
+              }
+              onDragOverColumn={(adminId) => {
+                setDragOverColumnId(adminId);
+                setDragOverProjectId(null);
+              }}
+              onDragOverProject={(projectId, adminId) => {
+                setDragOverProjectId(projectId);
+                setDragOverColumnId(adminId);
+              }}
+              onDropOnColumn={handleDropOnColumn}
+              onDropOnProject={handleDropOnProject}
+              onDragEnd={resetDrag}
             />
           );
         })}
