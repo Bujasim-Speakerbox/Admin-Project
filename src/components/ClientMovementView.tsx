@@ -14,6 +14,7 @@ import {
   Trash2,
   ChevronLeft,
   ChevronRight,
+  Lock,
 } from 'lucide-react';
 import { Admin, Project, ClientMovement, ClientMovementType } from '../types';
 import { ClientMovementChart } from './ClientMovementChart';
@@ -27,6 +28,7 @@ interface ClientMovementViewProps {
   onEditClient: (movement: ClientMovement) => void;
   onDeleteClient: (movementId: string) => void;
   onRequireAdminAuth: (action: () => void) => void;
+  onLockSection?: () => void;
 }
 
 export const ClientMovementView: React.FC<ClientMovementViewProps> = ({
@@ -36,6 +38,7 @@ export const ClientMovementView: React.FC<ClientMovementViewProps> = ({
   onEditClient,
   onDeleteClient,
   onRequireAdminAuth,
+  onLockSection,
 }) => {
   // Top right selections
   // 1. Client option: 'all' | 'onboarded' | 'exit'
@@ -309,6 +312,19 @@ export const ClientMovementView: React.FC<ClientMovementViewProps> = ({
               <Plus className="w-4 h-4" />
               <span>Record Client</span>
             </button>
+
+            {onLockSection && (
+              <button
+                id="lock-clients-section-btn"
+                type="button"
+                onClick={onLockSection}
+                title="Lock Client Movement Section"
+                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold text-pink-700 bg-pink-50 hover:bg-pink-100 border border-pink-200 rounded-xl transition-colors cursor-pointer"
+              >
+                <Lock className="w-3.5 h-3.5" />
+                <span>Lock</span>
+              </button>
+            )}
           </div>
         </div>
 

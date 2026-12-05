@@ -6,7 +6,6 @@ interface AdminLoginModalProps {
   onClose: () => void;
   onLoginSuccess: () => void;
   currentPassword?: string;
-  onOpenChangePassword?: () => void;
 }
 
 export function AdminLoginModal({
@@ -14,7 +13,6 @@ export function AdminLoginModal({
   onClose,
   onLoginSuccess,
   currentPassword = '12345',
-  onOpenChangePassword,
 }: AdminLoginModalProps) {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -98,21 +96,9 @@ export function AdminLoginModal({
             </div>
           )}
 
-          {onOpenChangePassword && (
-            <div className="text-center pt-1">
-              <button
-                type="button"
-                onClick={() => {
-                  onClose();
-                  onOpenChangePassword();
-                }}
-                className="text-xs text-orange-600 hover:text-orange-700 font-bold hover:underline cursor-pointer inline-flex items-center gap-1"
-              >
-                <KeyRound className="w-3.5 h-3.5" />
-                <span>Change Passcode (Username + Old Passcode)</span>
-              </button>
-            </div>
-          )}
+          <p className="text-[11px] text-zinc-500 text-center">
+            Admin login is required to edit boards or change any section passcode.
+          </p>
 
           <div className="pt-2 flex items-center justify-end space-x-2 border-t border-zinc-200">
             <button

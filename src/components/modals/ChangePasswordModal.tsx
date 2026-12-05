@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   KeyRound,
   X,
@@ -9,26 +9,63 @@ import {
   EyeOff,
   UserCheck,
   Loader2,
+  ShieldCheck,
 } from 'lucide-react';
-import { DEFAULT_ADMIN_USERNAME } from '../../utils/appsScriptTemplate';
+import {
+  DEFAULT_ADMIN_USERNAME,
+  DEFAULT_ADMIN_PASSCODE,
+  DEFAULT_SECTION_PASSCODE,
+} from '../../utils/appsScriptTemplate';
+import { SectionPasscodes } from '../../services/googleSheetsSync';
+
+export type PasscodeTarget = 'admin' | 'sections';
+
+const TARGET_META: Record<
+  PasscodeTarget,
+  { label: string; shortLabel: string; description: string; preset: string }
+> = {
+  admin: {
+    label: 'Admin Login',
+    shortLabel: 'Admin Login',
+    description: 'Admins & Projects editing',
+    preset: DEFAULT_ADMIN_PASSCODE,
+  },
+  sections: {
+    label: 'Protected Sections',
+    shortLabel: 'Protected Sections',
+    description: 'Client Movement, Device Allocation & Team Details',
+    preset: DEFAULT_SECTION_PASSCODE,
+  },
+};
+
+const TARGET_ORDER: PasscodeTarget[] = ['admin', 'sections'];
+
+function normalizeTarget(target?: PasscodeTarget | keyof SectionPasscodes): PasscodeTarget {
+  return target === 'admin' || !target ? 'admin' : 'sections';
+}
 
 interface ChangePasswordModalProps {
   isOpen: boolean;
   onClose: () => void;
-  currentPassword: string;
+  passcodes: SectionPasscodes;
+  defaultTarget?: PasscodeTarget | keyof SectionPasscodes;
+  isAdminLoggedIn: boolean;
   expectedUsername?: string;
   isSheetConnected?: boolean;
-  onChangePassword: (newPassword: string) => Promise<void> | void;
+  onChangePassword: (target: PasscodeTarget, newPassword: string) => Promise<void> | void;
 }
 
 export function ChangePasswordModal({
   isOpen,
   onClose,
-  currentPassword,
+  passcodes,
+  defaultTarget = 'admin',
+  isAdminLoggedIn,
   expectedUsername = DEFAULT_ADMIN_USERNAME,
   isSheetConnected = false,
   onChangePassword,
 }: ChangePasswordModalProps) {
+  const [selectedTarget, setSelectedTarget] = useState<PasscodeTarget>(normalizeTarget(defaultTarget));
   const [username, setUsername] = useState('');
   const [oldPassword, setOldPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -39,7 +76,21 @@ export function ChangePasswordModal({
   const [showOldPass, setShowOldPass] = useState(false);
   const [showNewPass, setShowNewPass] = useState(false);
 
+  useEffect(() => {
+    if (isOpen) {
+      setSelectedTarget(normalizeTarget(defaultTarget));
+      setError('');
+      setSuccess(false);
+    }
+  }, [isOpen, defaultTarget]);
+
   if (!isOpen) return null;
+
+  const targetMeta = TARGET_META[selectedTarget];
+  const currentTargetPasscode =
+    selectedTarget === 'admin'
+      ? passcodes.admin
+      : passcodes.clients || passcodes.devices || passcodes.team || DEFAULT_SECTION_PASSCODE;
 
   const isUsernameValid = (entered: string) => {
     const clean = entered.trim().toLowerCase();
@@ -61,17 +112,31 @@ export function ChangePasswordModal({
     setIsSaving(false);
   };
 
+  const handleSelectTarget = (target: PasscodeTarget) => {
+    if (isSaving) return;
+    setSelectedTarget(target);
+    setOldPassword('');
+    setNewPassword('');
+    setConfirmPassword('');
+    setError('');
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+
+    if (!isAdminLoggedIn) {
+      setError('Admin login is required to change any passcode.');
+      return;
+    }
 
     if (!isUsernameValid(username)) {
       setError(`Invalid admin username. Enter "${expectedUsername}" to verify ownership.`);
       return;
     }
 
-    if (oldPassword !== currentPassword) {
-      setError('Old passcode does not match your current passcode.');
+    if (oldPassword !== currentTargetPasscode) {
+      setError(`Old passcode does not match the current ${targetMeta.shortLabel} passcode.`);
       return;
     }
 
@@ -85,14 +150,14 @@ export function ChangePasswordModal({
       return;
     }
 
-    if (newPassword === currentPassword) {
-      setError('New passcode must be different from your current passcode.');
+    if (newPassword === currentTargetPasscode) {
+      setError('New passcode must be different from the current passcode.');
       return;
     }
 
     setIsSaving(true);
     try {
-      await onChangePassword(newPassword);
+      await onChangePassword(selectedTarget, newPassword);
       setSuccess(true);
       setTimeout(() => {
         resetForm();
@@ -117,7 +182,7 @@ export function ChangePasswordModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs animate-fade-in">
-      <div className="bg-white border border-zinc-200 rounded-2xl w-full max-w-sm overflow-hidden shadow-2xl">
+      <div className="bg-white border border-zinc-200 rounded-2xl w-full max-w-md overflow-hidden shadow-2xl">
         {/* Modal Header */}
         <div className="px-6 py-4 border-b border-zinc-200 flex items-center justify-between bg-zinc-50">
           <div className="flex items-center gap-2">
@@ -125,9 +190,9 @@ export function ChangePasswordModal({
               <KeyRound className="w-4 h-4" />
             </div>
             <div>
-              <h3 className="text-base font-bold text-black">Change Admin Passcode</h3>
+              <h3 className="text-base font-bold text-black">Change Section Passcode</h3>
               <p className="text-[11px] text-zinc-500">
-                Verify username &amp; old passcode{isSheetConnected ? ' (syncs to Sheet)' : ''}
+                Admin verified · Select section &amp; confirm old passcode{isSheetConnected ? ' (syncs to Sheet)' : ''}
               </p>
             </div>
           </div>
@@ -144,20 +209,68 @@ export function ChangePasswordModal({
 
         {/* Modal Body */}
         <form onSubmit={handleSubmit} className="p-6 space-y-4">
-          {success ? (
+          {!isAdminLoggedIn ? (
+            <div className="py-6 text-center space-y-3">
+              <div className="w-12 h-12 bg-pink-50 text-pink-600 rounded-full flex items-center justify-center mx-auto border border-pink-200">
+                <ShieldCheck className="w-6 h-6" />
+              </div>
+              <h4 className="text-base font-bold text-black">Admin Login Required</h4>
+              <p className="text-xs text-zinc-600 max-w-xs mx-auto">
+                Only a logged-in Admin can change the Admin, Client Movement, Device Allocation, or Team Details passcode.
+              </p>
+              <button
+                type="button"
+                onClick={handleClose}
+                className="px-4 py-2 text-xs font-bold text-white bg-zinc-900 hover:bg-black rounded-lg cursor-pointer"
+              >
+                Close
+              </button>
+            </div>
+          ) : success ? (
             <div className="py-6 text-center space-y-2">
               <div className="w-12 h-12 bg-emerald-50 text-emerald-600 rounded-full flex items-center justify-center mx-auto border border-emerald-200">
                 <CheckCircle2 className="w-6 h-6" />
               </div>
-              <h4 className="text-base font-bold text-black">Passcode Updated!</h4>
+              <h4 className="text-base font-bold text-black">{targetMeta.shortLabel} Passcode Updated!</h4>
               <p className="text-xs text-zinc-600">
                 {isSheetConnected
-                  ? 'Your new admin passcode has been saved to the Settings tab in Google Sheets.'
-                  : 'Your new admin passcode has been saved in this browser.'}
+                  ? `Your new ${targetMeta.shortLabel} passcode has been saved to the Settings tab in Google Sheets.`
+                  : `Your new ${targetMeta.shortLabel} passcode has been saved in this browser.`}
               </p>
             </div>
           ) : (
             <>
+              {/* Passcode Section Selector */}
+              <div>
+                <label className="block text-xs font-bold text-black uppercase tracking-wider mb-1.5">
+                  Passcode Scope *
+                </label>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {TARGET_ORDER.map((targetKey) => {
+                    const meta = TARGET_META[targetKey];
+                    const isSelected = selectedTarget === targetKey;
+                    return (
+                      <button
+                        key={targetKey}
+                        id={`select-passcode-target-${targetKey}`}
+                        type="button"
+                        onClick={() => handleSelectTarget(targetKey)}
+                        className={`px-3 py-2.5 rounded-xl border text-left transition-all cursor-pointer ${
+                          isSelected
+                            ? 'bg-orange-50 border-orange-500 text-orange-800 shadow-2xs'
+                            : 'bg-zinc-50 border-zinc-200 text-zinc-700 hover:bg-zinc-100'
+                        }`}
+                      >
+                        <span className="block text-xs font-bold">{meta.shortLabel}</span>
+                        <span className="block text-[10px] text-zinc-500 mt-0.5 leading-snug">
+                          {meta.description}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
               {/* Username Verification Field */}
               <div>
                 <label className="block text-xs font-bold text-black uppercase tracking-wider mb-1.5">
@@ -184,9 +297,11 @@ export function ChangePasswordModal({
               {/* Old Password Field */}
               <div>
                 <label className="block text-xs font-bold text-black uppercase tracking-wider mb-1.5 flex items-center justify-between">
-                  <span>Old Passcode *</span>
-                  {currentPassword === '12345' && (
-                    <span className="text-[10px] text-orange-600 font-bold">Preset: 12345</span>
+                  <span>Current {targetMeta.shortLabel} Passcode *</span>
+                  {currentTargetPasscode === targetMeta.preset && (
+                    <span className="text-[10px] text-orange-600 font-bold">
+                      Preset: {targetMeta.preset}
+                    </span>
                   )}
                 </label>
                 <div className="relative">
@@ -199,7 +314,7 @@ export function ChangePasswordModal({
                       setOldPassword(e.target.value);
                       setError('');
                     }}
-                    placeholder="Enter old passcode..."
+                    placeholder={`Enter old ${targetMeta.shortLabel} passcode...`}
                     className="w-full pl-9 pr-9 py-2.5 text-sm bg-white border border-zinc-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500 text-black placeholder-zinc-400 font-semibold"
                   />
                   <Lock className="w-4 h-4 text-zinc-400 absolute left-3 top-3" />
@@ -216,7 +331,7 @@ export function ChangePasswordModal({
               {/* New Password Field */}
               <div>
                 <label className="block text-xs font-bold text-black uppercase tracking-wider mb-1.5">
-                  New Passcode *
+                  New {targetMeta.shortLabel} Passcode *
                 </label>
                 <div className="relative">
                   <input

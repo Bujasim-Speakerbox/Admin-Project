@@ -14,6 +14,7 @@ import {
   Copy,
   Check,
   Briefcase,
+  Lock,
 } from 'lucide-react';
 import { TeamMember } from '../types';
 
@@ -24,6 +25,7 @@ interface TeamDetailsViewProps {
   onEditMember: (member: TeamMember) => void;
   onDeleteMember: (memberId: string) => void;
   onRequireAdminAuth: (action: () => void) => void;
+  onLockSection?: () => void;
 }
 
 export const TeamDetailsView: React.FC<TeamDetailsViewProps> = ({
@@ -33,6 +35,7 @@ export const TeamDetailsView: React.FC<TeamDetailsViewProps> = ({
   onEditMember,
   onDeleteMember,
   onRequireAdminAuth,
+  onLockSection,
 }) => {
   const [localSearch, setLocalSearch] = useState('');
   const [selectedDesignation, setSelectedDesignation] = useState<string>('all');
@@ -133,6 +136,19 @@ export const TeamDetailsView: React.FC<TeamDetailsViewProps> = ({
               <Plus className="w-4 h-4" />
               <span>Add Team Member</span>
             </button>
+
+            {onLockSection && (
+              <button
+                id="lock-team-section-btn"
+                type="button"
+                onClick={onLockSection}
+                title="Lock Team Details Section"
+                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold text-pink-700 bg-pink-50 hover:bg-pink-100 border border-pink-200 rounded-xl transition-colors cursor-pointer"
+              >
+                <Lock className="w-3.5 h-3.5" />
+                <span>Lock</span>
+              </button>
+            )}
           </div>
         </div>
 

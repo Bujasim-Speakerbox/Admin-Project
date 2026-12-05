@@ -31,6 +31,11 @@ interface NavbarProps {
   searchQuery: string;
   setSearchQuery: (query: string) => void;
   isAdminLoggedIn: boolean;
+  unlockedSections: {
+    clients: boolean;
+    devices: boolean;
+    team: boolean;
+  };
   onOpenLogin: () => void;
   onLogout: () => void;
   onOpenAddAdmin: () => void;
@@ -52,6 +57,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   searchQuery,
   setSearchQuery,
   isAdminLoggedIn,
+  unlockedSections,
   onOpenLogin,
   onLogout,
   onOpenAddAdmin,
@@ -245,7 +251,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                         className="w-full px-4 py-2 text-left text-sm font-semibold text-zinc-800 hover:bg-orange-50 hover:text-orange-700 flex items-center gap-2 border-t border-zinc-100 transition-colors"
                       >
                         <KeyRound className="w-4 h-4 text-orange-600" />
-                        <span>Change Passcode</span>
+                        <span>Change Passcodes</span>
                       </button>
                     )}
                   </div>
@@ -254,11 +260,11 @@ export const Navbar: React.FC<NavbarProps> = ({
                   <button
                     id="change-password-nav-btn"
                     onClick={onOpenChangePassword}
-                    title="Change Admin Passcode"
+                    title="Change Admin & Section Passcodes"
                     className="inline-flex items-center gap-1.5 px-3 py-2 text-sm font-semibold text-zinc-700 hover:text-black bg-zinc-100 hover:bg-zinc-200 rounded-xl transition-colors cursor-pointer border border-zinc-200"
                   >
                     <KeyRound className="w-3.5 h-3.5 text-orange-600" />
-                    <span className="hidden sm:inline">Passcode</span>
+                    <span className="hidden sm:inline">Passcodes</span>
                   </button>
                 )}
                 <button
@@ -330,7 +336,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           >
             <TrendingUp className="w-4 h-4" />
             <span>Client Movement (Onboarded & Exit)</span>
-            {!isAdminLoggedIn ? (
+            {!unlockedSections.clients ? (
               <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-bold bg-pink-50 text-pink-700 border border-pink-200">
                 <Lock className="w-2.5 h-2.5" />
                 Locked
@@ -353,7 +359,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           >
             <Smartphone className="w-4 h-4" />
             <span>Device Allocation</span>
-            {!isAdminLoggedIn ? (
+            {!unlockedSections.devices ? (
               <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-bold bg-pink-50 text-pink-700 border border-pink-200">
                 <Lock className="w-2.5 h-2.5" />
                 Locked
@@ -376,6 +382,17 @@ export const Navbar: React.FC<NavbarProps> = ({
           >
             <Contact className="w-4 h-4" />
             <span>Team Details</span>
+            {!unlockedSections.team ? (
+              <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-bold bg-pink-50 text-pink-700 border border-pink-200">
+                <Lock className="w-2.5 h-2.5" />
+                Locked
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                <Unlock className="w-2.5 h-2.5" />
+                Unlocked
+              </span>
+            )}
           </button>
         </div>
       </div>

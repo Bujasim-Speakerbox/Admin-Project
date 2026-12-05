@@ -15,6 +15,10 @@ import {
 import {
   DEFAULT_ADMIN_PASSCODE,
   DEFAULT_ADMIN_USERNAME,
+  DEFAULT_SECTION_PASSCODE,
+  DEFAULT_CLIENT_MOVEMENT_PASSCODE,
+  DEFAULT_DEVICE_ALLOCATION_PASSCODE,
+  DEFAULT_TEAM_DETAILS_PASSCODE,
 } from '../utils/appsScriptTemplate';
 
 export const SHEET_TABS = {
@@ -106,6 +110,13 @@ export const TAB_HEADERS: Record<string, string[]> = {
   [SHEET_TABS.SETTINGS]: ['key', 'value'],
 };
 
+export interface SectionPasscodes {
+  admin: string;
+  clients: string;
+  devices: string;
+  team: string;
+}
+
 export interface WorkspaceSheetData {
   admins: Admin[];
   projects: Project[];
@@ -113,7 +124,7 @@ export interface WorkspaceSheetData {
   movements: ClientMovement[];
   devices: DeviceAllocation[];
   teamMembers: TeamMember[];
-  passcode: string;
+  passcodes: SectionPasscodes;
   username: string;
 }
 
@@ -238,10 +249,16 @@ function serializeTeamMembers(teamMembers: TeamMember[]): string[][] {
   ];
 }
 
-function serializeSettings(passcode: string, username: string): string[][] {
+function serializeSettings(passcodes: SectionPasscodes, username: string): string[][] {
+  const sharedSectionPasscode =
+    passcodes.clients || passcodes.devices || passcodes.team || DEFAULT_SECTION_PASSCODE;
   return [
     TAB_HEADERS[SHEET_TABS.SETTINGS],
-    ['adminPasscode', passcode || DEFAULT_ADMIN_PASSCODE],
+    ['adminPasscode', passcodes.admin || DEFAULT_ADMIN_PASSCODE],
+    ['sectionPasscode', sharedSectionPasscode],
+    ['clientMovementPasscode', sharedSectionPasscode],
+    ['deviceAllocationPasscode', sharedSectionPasscode],
+    ['teamDetailsPasscode', sharedSectionPasscode],
     ['adminUsername', username || DEFAULT_ADMIN_USERNAME],
   ];
 }
@@ -430,14 +447,26 @@ function parseTeamMembers(values?: string[][]): TeamMember[] {
 }
 
 function parseSettings(values?: string[][]): {
-  passcode: string | null;
+  passcodes: Partial<SectionPasscodes>;
   username: string | null;
 } {
   const rows = rowsToObjects(values);
-  const passEntry = rows.find((r) => r.key === 'adminPasscode');
+  const readKey = (key: string) => {
+    const entry = rows.find((r) => r.key === key);
+    return entry?.value && entry.value.length >= 4 ? entry.value : undefined;
+  };
   const userEntry = rows.find((r) => r.key === 'adminUsername');
+
+  const sharedSectionPasscode =
+    readKey('sectionPasscode') || readKey('clientMovementPasscode');
+
   return {
-    passcode: passEntry?.value && passEntry.value.length >= 4 ? passEntry.value : null,
+    passcodes: {
+      admin: readKey('adminPasscode'),
+      clients: sharedSectionPasscode,
+      devices: sharedSectionPasscode,
+      team: sharedSectionPasscode,
+    },
     username: userEntry?.value ? userEntry.value.trim() : null,
   };
 }
@@ -539,7 +568,24 @@ export async function loadWorkspaceFromWebApp(webAppUrl: string): Promise<{
   }
   if (!missingTabs.includes(SHEET_TABS.SETTINGS) && tables[SHEET_TABS.SETTINGS]?.length) {
     const settings = parseSettings(tables[SHEET_TABS.SETTINGS]);
-    if (settings.passcode) data.passcode = settings.passcode;
+    const sectionPass =
+      settings.passcodes.clients ||
+      settings.passcodes.devices ||
+      settings.passcodes.team ||
+      DEFAULT_SECTION_PASSCODE;
+    if (
+      settings.passcodes.admin ||
+      settings.passcodes.clients ||
+      settings.passcodes.devices ||
+      settings.passcodes.team
+    ) {
+      data.passcodes = {
+        admin: settings.passcodes.admin || DEFAULT_ADMIN_PASSCODE,
+        clients: sectionPass,
+        devices: sectionPass,
+        team: sectionPass,
+      };
+    }
     if (settings.username) data.username = settings.username;
   }
 
@@ -640,15 +686,15 @@ export async function writeTeamMembersToSheet(
   });
 }
 
-export async function writePasscodeToSheet(
+export async function writePasscodesToSheet(
   webAppUrl: string,
-  passcode: string,
+  passcodes: SectionPasscodes,
   username: string = DEFAULT_ADMIN_USERNAME
 ) {
   await postToAppsScript(webAppUrl, {
-    action: 'updatePasscode',
-    passcode,
-    username,
+    action: 'writeTab',
+    tabName: SHEET_TABS.SETTINGS,
+    rows: serializeSettings(passcodes, username),
   });
 }
 
@@ -667,7 +713,7 @@ export async function syncAllDataToSheet(
       { tabName: SHEET_TABS.TEAM, rows: serializeTeamMembers(data.teamMembers) },
       {
         tabName: SHEET_TABS.SETTINGS,
-        rows: serializeSettings(data.passcode, data.username),
+        rows: serializeSettings(data.passcodes, data.username),
       },
     ],
   });
@@ -675,7 +721,12 @@ export async function syncAllDataToSheet(
 
 export async function clearAllDataInSheet(
   webAppUrl: string,
-  passcode: string = DEFAULT_ADMIN_PASSCODE,
+  passcodes: SectionPasscodes = {
+    admin: DEFAULT_ADMIN_PASSCODE,
+    clients: DEFAULT_CLIENT_MOVEMENT_PASSCODE,
+    devices: DEFAULT_DEVICE_ALLOCATION_PASSCODE,
+    team: DEFAULT_TEAM_DETAILS_PASSCODE,
+  },
   username: string = DEFAULT_ADMIN_USERNAME
 ): Promise<void> {
   await syncAllDataToSheet(webAppUrl, {
@@ -685,7 +736,7 @@ export async function clearAllDataInSheet(
     movements: [],
     devices: [],
     teamMembers: [],
-    passcode,
+    passcodes,
     username,
   });
 }

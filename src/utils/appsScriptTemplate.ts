@@ -1,5 +1,9 @@
 export const DEFAULT_ADMIN_USERNAME = 'bujasim@speakerbox';
 export const DEFAULT_ADMIN_PASSCODE = '12345';
+export const DEFAULT_SECTION_PASSCODE = '23456';
+export const DEFAULT_CLIENT_MOVEMENT_PASSCODE = DEFAULT_SECTION_PASSCODE;
+export const DEFAULT_DEVICE_ALLOCATION_PASSCODE = DEFAULT_SECTION_PASSCODE;
+export const DEFAULT_TEAM_DETAILS_PASSCODE = DEFAULT_SECTION_PASSCODE;
 
 export function generateWebAppEndpointSnippet(): string {
   return `// =====================================================================
@@ -108,9 +112,14 @@ function doPost(e) {
       clearAllSheetData();
     } else if (body.action === 'updatePasscode' && body.passcode) {
       var username = body.username || '${DEFAULT_ADMIN_USERNAME}';
+      var sectionPass = String(body.sectionPasscode || body.clientMovementPasscode || '${DEFAULT_SECTION_PASSCODE}');
       writeSingleTab_(ss, 'Settings', [
         ['key', 'value'],
         ['adminPasscode', String(body.passcode)],
+        ['sectionPasscode', sectionPass],
+        ['clientMovementPasscode', String(body.clientMovementPasscode || sectionPass)],
+        ['deviceAllocationPasscode', String(body.deviceAllocationPasscode || sectionPass)],
+        ['teamDetailsPasscode', String(body.teamDetailsPasscode || sectionPass)],
         ['adminUsername', String(username)]
       ]);
     } else {
@@ -192,6 +201,10 @@ function setupAdminProjectManagerSheet() {
       headers: ['key', 'value'],
       rows: [
         ['adminPasscode', '${DEFAULT_ADMIN_PASSCODE}'],
+        ['sectionPasscode', '${DEFAULT_SECTION_PASSCODE}'],
+        ['clientMovementPasscode', '${DEFAULT_CLIENT_MOVEMENT_PASSCODE}'],
+        ['deviceAllocationPasscode', '${DEFAULT_DEVICE_ALLOCATION_PASSCODE}'],
+        ['teamDetailsPasscode', '${DEFAULT_TEAM_DETAILS_PASSCODE}'],
         ['adminUsername', '${DEFAULT_ADMIN_USERNAME}']
       ]
     }

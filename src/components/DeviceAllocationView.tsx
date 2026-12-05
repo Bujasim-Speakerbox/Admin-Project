@@ -15,6 +15,7 @@ import {
   Table as TableIcon,
   Copy,
   Check,
+  Lock,
 } from 'lucide-react';
 import { Admin, DeviceAllocation, DeviceType } from '../types';
 
@@ -26,6 +27,7 @@ interface DeviceAllocationViewProps {
   onEditDevice: (device: DeviceAllocation) => void;
   onDeleteDevice: (deviceId: string) => void;
   onRequireAdminAuth: (action: () => void) => void;
+  onLockSection?: () => void;
 }
 
 export const DeviceAllocationView: React.FC<DeviceAllocationViewProps> = ({
@@ -35,6 +37,7 @@ export const DeviceAllocationView: React.FC<DeviceAllocationViewProps> = ({
   onEditDevice,
   onDeleteDevice,
   onRequireAdminAuth,
+  onLockSection,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedAdminId, setSelectedAdminId] = useState<string>('all');
@@ -150,6 +153,19 @@ export const DeviceAllocationView: React.FC<DeviceAllocationViewProps> = ({
               <Plus className="w-4 h-4" />
               <span>Allocate Device</span>
             </button>
+
+            {onLockSection && (
+              <button
+                id="lock-devices-section-btn"
+                type="button"
+                onClick={onLockSection}
+                title="Lock Device Allocation Section"
+                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold text-pink-700 bg-pink-50 hover:bg-pink-100 border border-pink-200 rounded-xl transition-colors cursor-pointer"
+              >
+                <Lock className="w-3.5 h-3.5" />
+                <span>Lock</span>
+              </button>
+            )}
           </div>
         </div>
 

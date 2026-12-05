@@ -10,13 +10,15 @@ import {
   writeMovementsToSheet,
   writeDevicesToSheet,
   writeTeamMembersToSheet,
-  writePasscodeToSheet,
+  writePasscodesToSheet,
+  SectionPasscodes,
   syncAllDataToSheet,
   clearAllDataInSheet,
 } from './services/googleSheetsSync';
 import {
   DEFAULT_ADMIN_PASSCODE,
   DEFAULT_ADMIN_USERNAME,
+  DEFAULT_SECTION_PASSCODE,
 } from './utils/appsScriptTemplate';
 import { Navbar } from './components/Navbar';
 import { StatsBar } from './components/StatsBar';
@@ -33,7 +35,7 @@ import { ClientMovementModal } from './components/modals/ClientMovementModal';
 import { DeviceModal } from './components/modals/DeviceModal';
 import { TeamMemberModal } from './components/modals/TeamMemberModal';
 import { AdminLoginModal } from './components/modals/AdminLoginModal';
-import { ChangePasswordModal } from './components/modals/ChangePasswordModal';
+import { ChangePasswordModal, PasscodeTarget } from './components/modals/ChangePasswordModal';
 import { ConfirmDeleteModal } from './components/modals/ConfirmDeleteModal';
 import {
   GoogleSheetsModal,
@@ -54,10 +56,19 @@ const STORAGE_KEYS = {
   TEAM_MEMBERS: 'admin_portal_team_members_v1',
   AUTH: 'admin_portal_auth_v1',
   PASSWORD: 'admin_portal_password_v1',
+  PASSCODES: 'admin_portal_passcodes_v1',
   USERNAME: 'admin_portal_username_v1',
   WEBAPP_URL: 'admin_portal_webapp_url_v1',
   SHEET_TITLE: 'admin_portal_sheet_title_v1',
   CLEAN_SLATE: 'admin_portal_clean_slate_v2',
+  SHARED_SECTION_PASS_MIGRATION: 'admin_portal_shared_section_pass_v1',
+};
+
+const DEFAULT_PASSCODES: SectionPasscodes = {
+  admin: DEFAULT_ADMIN_PASSCODE,
+  clients: DEFAULT_SECTION_PASSCODE,
+  devices: DEFAULT_SECTION_PASSCODE,
+  team: DEFAULT_SECTION_PASSCODE,
 };
 
 function ensureCleanSlateMigration() {
@@ -70,6 +81,28 @@ function ensureCleanSlateMigration() {
     localStorage.removeItem(STORAGE_KEYS.TEAM_MEMBERS);
     localStorage.setItem(STORAGE_KEYS.CLEAN_SLATE, 'true');
   }
+  if (localStorage.getItem(STORAGE_KEYS.SHARED_SECTION_PASS_MIGRATION) !== 'true') {
+    const saved = localStorage.getItem(STORAGE_KEYS.PASSCODES);
+    let existingAdmin = localStorage.getItem(STORAGE_KEYS.PASSWORD) || DEFAULT_ADMIN_PASSCODE;
+    if (saved) {
+      try {
+        const parsed = JSON.parse(saved);
+        if (parsed?.admin) existingAdmin = parsed.admin;
+      } catch (e) {
+        console.error(e);
+      }
+    }
+    localStorage.setItem(
+      STORAGE_KEYS.PASSCODES,
+      JSON.stringify({
+        admin: existingAdmin,
+        clients: DEFAULT_SECTION_PASSCODE,
+        devices: DEFAULT_SECTION_PASSCODE,
+        team: DEFAULT_SECTION_PASSCODE,
+      })
+    );
+    localStorage.setItem(STORAGE_KEYS.SHARED_SECTION_PASS_MIGRATION, 'true');
+  }
 }
 
 export default function App() {
@@ -79,18 +112,48 @@ export default function App() {
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [adminViewMode, setAdminViewMode] = useState<'kanban' | 'stack'>('kanban');
 
-  // Authentication & Preset Passcode State (Synced with Sheet Settings tab)
+  // Authentication & Per-Section Passcode State (Synced with Sheet Settings tab)
   const [isAdminLoggedIn, setIsAdminLoggedIn] = useState<boolean>(() => {
     return localStorage.getItem(STORAGE_KEYS.AUTH) === 'true';
   });
-  const [adminPassword, setAdminPassword] = useState<string>(() => {
-    return localStorage.getItem(STORAGE_KEYS.PASSWORD) || DEFAULT_ADMIN_PASSCODE;
+  const [passcodes, setPasscodes] = useState<SectionPasscodes>(() => {
+    const savedPasscodes = localStorage.getItem(STORAGE_KEYS.PASSCODES);
+    if (savedPasscodes) {
+      try {
+        const parsed = JSON.parse(savedPasscodes);
+        const sharedSectionPass =
+          parsed.clients || DEFAULT_SECTION_PASSCODE;
+        return {
+          admin: parsed.admin || DEFAULT_ADMIN_PASSCODE,
+          clients: sharedSectionPass,
+          devices: sharedSectionPass,
+          team: sharedSectionPass,
+        };
+      } catch (e) {
+        console.error(e);
+      }
+    }
+    const legacyAdminPass = localStorage.getItem(STORAGE_KEYS.PASSWORD);
+    return {
+      ...DEFAULT_PASSCODES,
+      admin: legacyAdminPass || DEFAULT_ADMIN_PASSCODE,
+    };
+  });
+  const [unlockedSections, setUnlockedSections] = useState<{
+    clients: boolean;
+    devices: boolean;
+    team: boolean;
+  }>({
+    clients: false,
+    devices: false,
+    team: false,
   });
   const [adminUsername, setAdminUsername] = useState<string>(() => {
     return localStorage.getItem(STORAGE_KEYS.USERNAME) || DEFAULT_ADMIN_USERNAME;
   });
   const [isAdminLoginModalOpen, setIsAdminLoginModalOpen] = useState(false);
   const [isChangePasswordModalOpen, setIsChangePasswordModalOpen] = useState(false);
+  const [changePasswordTarget, setChangePasswordTarget] = useState<PasscodeTarget>('admin');
   const [pendingAuthAction, setPendingAuthAction] = useState<(() => void) | null>(null);
 
   // Google Sheets Web App Sync State (No Google Sign-In Required)
@@ -129,13 +192,34 @@ export default function App() {
     [handleSheetApiError]
   );
 
-  const handleChangePassword = async (newPass: string) => {
+  const handleChangePassword = async (
+    target: PasscodeTarget,
+    newPass: string
+  ) => {
+    if (!isAdminLoggedIn) {
+      throw new Error('Admin login is required to change any passcode.');
+    }
+    const nextPasscodes: SectionPasscodes =
+      target === 'admin'
+        ? {
+            ...passcodes,
+            admin: newPass,
+          }
+        : {
+            ...passcodes,
+            clients: newPass,
+            devices: newPass,
+            team: newPass,
+          };
     if (sheetStatus === 'connected' && webAppUrl) {
-      await writePasscodeToSheet(webAppUrl, newPass, adminUsername);
+      await writePasscodesToSheet(webAppUrl, nextPasscodes, adminUsername);
       setLastSyncedAt(new Date().toLocaleTimeString());
     }
-    setAdminPassword(newPass);
-    localStorage.setItem(STORAGE_KEYS.PASSWORD, newPass);
+    setPasscodes(nextPasscodes);
+    localStorage.setItem(STORAGE_KEYS.PASSCODES, JSON.stringify(nextPasscodes));
+    if (target === 'admin') {
+      localStorage.setItem(STORAGE_KEYS.PASSWORD, newPass);
+    }
   };
 
   // Core Data States with localStorage persistence
@@ -246,7 +330,7 @@ export default function App() {
     movements,
     devices,
     teamMembers,
-    passcode: adminPassword,
+    passcodes,
     username: adminUsername,
   });
   latestSeedRef.current = {
@@ -256,7 +340,7 @@ export default function App() {
     movements,
     devices,
     teamMembers,
-    passcode: adminPassword,
+    passcodes,
     username: adminUsername,
   };
 
@@ -292,9 +376,10 @@ export default function App() {
         if (data.movements !== undefined) setMovements(data.movements);
         if (data.devices !== undefined) setDevices(data.devices);
         if (data.teamMembers !== undefined) setTeamMembers(data.teamMembers);
-        if (data.passcode) {
-          setAdminPassword(data.passcode);
-          localStorage.setItem(STORAGE_KEYS.PASSWORD, data.passcode);
+        if (data.passcodes) {
+          setPasscodes(data.passcodes);
+          localStorage.setItem(STORAGE_KEYS.PASSCODES, JSON.stringify(data.passcodes));
+          localStorage.setItem(STORAGE_KEYS.PASSWORD, data.passcodes.admin);
         }
         if (data.username) {
           setAdminUsername(data.username);
@@ -358,6 +443,7 @@ export default function App() {
 
   const handleLogout = () => {
     setIsAdminLoggedIn(false);
+    setUnlockedSections({ clients: false, devices: false, team: false });
     setPendingAuthAction(null);
   };
 
@@ -368,6 +454,13 @@ export default function App() {
       setPendingAuthAction(() => action);
       setIsAdminLoginModalOpen(true);
     }
+  };
+
+  const handleOpenChangePassword = (target: PasscodeTarget = 'admin') => {
+    requireAdminAuth(() => {
+      setChangePasswordTarget(target);
+      setIsChangePasswordModalOpen(true);
+    });
   };
 
   // Modal Control States
@@ -670,21 +763,25 @@ export default function App() {
     });
   };
 
-  // --- CRUD Operations for Client Movements ---
+  // --- CRUD Operations for Client Movements (Protected by Client Movement Passcode) ---
   const handleOpenAddClient = (type: ClientMovementType = 'onboarded', month?: string) => {
-    requireAdminAuth(() => {
-      setEditingClientMovement(null);
-      setDefaultClientMovementType(type);
-      setDefaultMovementMonth(month);
-      setIsClientModalOpen(true);
-    });
+    if (!unlockedSections.clients) {
+      setActiveTab('clients');
+      return;
+    }
+    setEditingClientMovement(null);
+    setDefaultClientMovementType(type);
+    setDefaultMovementMonth(month);
+    setIsClientModalOpen(true);
   };
 
   const handleEditClient = (movement: ClientMovement) => {
-    requireAdminAuth(() => {
-      setEditingClientMovement(movement);
-      setIsClientModalOpen(true);
-    });
+    if (!unlockedSections.clients) {
+      setActiveTab('clients');
+      return;
+    }
+    setEditingClientMovement(movement);
+    setIsClientModalOpen(true);
   };
 
   const handleSaveClient = (
@@ -714,44 +811,50 @@ export default function App() {
   };
 
   const handleDeleteClient = (movementId: string) => {
-    requireAdminAuth(() => {
-      const target = movements.find((m) => m.id === movementId);
-      if (!target) return;
-      setDeleteModalConfig({
-        isOpen: true,
-        title: `Delete ${target.clientType === 'onboarded' ? 'Onboarded' : 'Exit'} Record for "${target.projectName}"?`,
-        description: `Are you sure you want to remove this client movement record?`,
-        sheetImpactNote: isSheetWriteReady
-          ? `This will also remove this record from the "${SHEET_TABS.MOVEMENTS}" tab in Google Sheet "${spreadsheetTitle}".`
-          : undefined,
-        onConfirm: () => {
-          const nextMovements = movements.filter((m) => m.id !== movementId);
-          setMovements(nextMovements);
-          if (isSheetWriteReady) {
-            runSheetWrite(
-              writeMovementsToSheet(webAppUrl, nextMovements),
-              'deleting client movement'
-            );
-          }
-        },
-      });
+    if (!unlockedSections.clients) {
+      setActiveTab('clients');
+      return;
+    }
+    const target = movements.find((m) => m.id === movementId);
+    if (!target) return;
+    setDeleteModalConfig({
+      isOpen: true,
+      title: `Delete ${target.clientType === 'onboarded' ? 'Onboarded' : 'Exit'} Record for "${target.projectName}"?`,
+      description: `Are you sure you want to remove this client movement record?`,
+      sheetImpactNote: isSheetWriteReady
+        ? `This will also remove this record from the "${SHEET_TABS.MOVEMENTS}" tab in Google Sheet "${spreadsheetTitle}".`
+        : undefined,
+      onConfirm: () => {
+        const nextMovements = movements.filter((m) => m.id !== movementId);
+        setMovements(nextMovements);
+        if (isSheetWriteReady) {
+          runSheetWrite(
+            writeMovementsToSheet(webAppUrl, nextMovements),
+            'deleting client movement'
+          );
+        }
+      },
     });
   };
 
-  // --- CRUD Operations for Device Allocations ---
+  // --- CRUD Operations for Device Allocations (Protected by Device Allocation Passcode) ---
   const handleOpenAddDevice = (adminId?: string) => {
-    requireAdminAuth(() => {
-      setEditingDevice(null);
-      setDefaultDeviceAdminId(adminId);
-      setIsDeviceModalOpen(true);
-    });
+    if (!unlockedSections.devices) {
+      setActiveTab('devices');
+      return;
+    }
+    setEditingDevice(null);
+    setDefaultDeviceAdminId(adminId);
+    setIsDeviceModalOpen(true);
   };
 
   const handleEditDevice = (device: DeviceAllocation) => {
-    requireAdminAuth(() => {
-      setEditingDevice(device);
-      setIsDeviceModalOpen(true);
-    });
+    if (!unlockedSections.devices) {
+      setActiveTab('devices');
+      return;
+    }
+    setEditingDevice(device);
+    setIsDeviceModalOpen(true);
   };
 
   const handleSaveDevice = (
@@ -781,44 +884,50 @@ export default function App() {
   };
 
   const handleDeleteDevice = (deviceId: string) => {
-    requireAdminAuth(() => {
-      const target = devices.find((d) => d.id === deviceId);
-      if (!target) return;
-      const admin = admins.find((a) => a.id === target.adminId);
-      setDeleteModalConfig({
-        isOpen: true,
-        title: `Remove Device "${target.deviceName}"?`,
-        description: `Are you sure you want to remove this device allocation from ${admin?.name || target.adminName || 'Admin'}? (SIM: ${target.simNumber})`,
-        sheetImpactNote: isSheetWriteReady
-          ? `This will also remove this row from the "${SHEET_TABS.DEVICES}" tab in Google Sheet "${spreadsheetTitle}".`
-          : undefined,
-        onConfirm: () => {
-          const nextDevices = devices.filter((d) => d.id !== deviceId);
-          setDevices(nextDevices);
-          if (isSheetWriteReady) {
-            runSheetWrite(
-              writeDevicesToSheet(webAppUrl, nextDevices),
-              'deleting device'
-            );
-          }
-        },
-      });
+    if (!unlockedSections.devices) {
+      setActiveTab('devices');
+      return;
+    }
+    const target = devices.find((d) => d.id === deviceId);
+    if (!target) return;
+    const admin = admins.find((a) => a.id === target.adminId);
+    setDeleteModalConfig({
+      isOpen: true,
+      title: `Remove Device "${target.deviceName}"?`,
+      description: `Are you sure you want to remove this device allocation from ${admin?.name || target.adminName || 'Admin'}? (SIM: ${target.simNumber})`,
+      sheetImpactNote: isSheetWriteReady
+        ? `This will also remove this row from the "${SHEET_TABS.DEVICES}" tab in Google Sheet "${spreadsheetTitle}".`
+        : undefined,
+      onConfirm: () => {
+        const nextDevices = devices.filter((d) => d.id !== deviceId);
+        setDevices(nextDevices);
+        if (isSheetWriteReady) {
+          runSheetWrite(
+            writeDevicesToSheet(webAppUrl, nextDevices),
+            'deleting device'
+          );
+        }
+      },
     });
   };
 
-  // --- CRUD Operations for Team Details ---
+  // --- CRUD Operations for Team Details (Protected by Team Details Passcode) ---
   const handleOpenAddTeamMember = () => {
-    requireAdminAuth(() => {
-      setEditingTeamMember(null);
-      setIsTeamModalOpen(true);
-    });
+    if (!unlockedSections.team) {
+      setActiveTab('team');
+      return;
+    }
+    setEditingTeamMember(null);
+    setIsTeamModalOpen(true);
   };
 
   const handleEditTeamMember = (member: TeamMember) => {
-    requireAdminAuth(() => {
-      setEditingTeamMember(member);
-      setIsTeamModalOpen(true);
-    });
+    if (!unlockedSections.team) {
+      setActiveTab('team');
+      return;
+    }
+    setEditingTeamMember(member);
+    setIsTeamModalOpen(true);
   };
 
   const handleSaveTeamMember = (
@@ -848,27 +957,29 @@ export default function App() {
   };
 
   const handleDeleteTeamMember = (memberId: string) => {
-    requireAdminAuth(() => {
-      const target = teamMembers.find((m) => m.id === memberId);
-      if (!target) return;
-      setDeleteModalConfig({
-        isOpen: true,
-        title: `Remove "${target.name}" from Team Details?`,
-        description: `Are you sure you want to delete ${target.name} (${target.designation}) from Team Details?`,
-        sheetImpactNote: isSheetWriteReady
-          ? `This will also remove this row from the "${SHEET_TABS.TEAM}" tab in Google Sheet "${spreadsheetTitle}".`
-          : undefined,
-        onConfirm: () => {
-          const nextMembers = teamMembers.filter((m) => m.id !== memberId);
-          setTeamMembers(nextMembers);
-          if (isSheetWriteReady) {
-            runSheetWrite(
-              writeTeamMembersToSheet(webAppUrl, nextMembers),
-              'deleting team member'
-            );
-          }
-        },
-      });
+    if (!unlockedSections.team) {
+      setActiveTab('team');
+      return;
+    }
+    const target = teamMembers.find((m) => m.id === memberId);
+    if (!target) return;
+    setDeleteModalConfig({
+      isOpen: true,
+      title: `Remove "${target.name}" from Team Details?`,
+      description: `Are you sure you want to delete ${target.name} (${target.designation}) from Team Details?`,
+      sheetImpactNote: isSheetWriteReady
+        ? `This will also remove this row from the "${SHEET_TABS.TEAM}" tab in Google Sheet "${spreadsheetTitle}".`
+        : undefined,
+      onConfirm: () => {
+        const nextMembers = teamMembers.filter((m) => m.id !== memberId);
+        setTeamMembers(nextMembers);
+        if (isSheetWriteReady) {
+          runSheetWrite(
+            writeTeamMembersToSheet(webAppUrl, nextMembers),
+            'deleting team member'
+          );
+        }
+      },
     });
   };
 
@@ -881,7 +992,7 @@ export default function App() {
         description:
           'This will clear all admins, projects, designer allotments, client movements, device allocations, and team details so every section starts empty for fresh data entry.',
         sheetImpactNote: isSheetWriteReady
-          ? `This will also clear all data rows in Google Sheet "${spreadsheetTitle}" (Admins, Projects, Designers, ClientMovements, DeviceAllocations, TeamDetails) while keeping your Settings passcode.`
+          ? `This will also clear all data rows in Google Sheet "${spreadsheetTitle}" (Admins, Projects, Designers, ClientMovements, DeviceAllocations, TeamDetails) while keeping your Settings passcodes.`
           : undefined,
         onConfirm: () => {
           setAdmins([]);
@@ -901,7 +1012,7 @@ export default function App() {
             runSheetWrite(
               clearAllDataInSheet(
                 webAppUrl,
-                adminPassword || DEFAULT_ADMIN_PASSCODE,
+                passcodes,
                 adminUsername || DEFAULT_ADMIN_USERNAME
               ),
               'clearing Google Sheet data'
@@ -932,6 +1043,7 @@ export default function App() {
         searchQuery={searchQuery}
         setSearchQuery={setSearchQuery}
         isAdminLoggedIn={isAdminLoggedIn}
+        unlockedSections={unlockedSections}
         onOpenLogin={() => setIsAdminLoginModalOpen(true)}
         onLogout={handleLogout}
         onOpenAddAdmin={handleOpenAddAdmin}
@@ -940,7 +1052,7 @@ export default function App() {
         onOpenAddDevice={() => handleOpenAddDevice()}
         onOpenAddTeamMember={handleOpenAddTeamMember}
         onClearAllData={handleClearAllData}
-        onOpenChangePassword={() => setIsChangePasswordModalOpen(true)}
+        onOpenChangePassword={() => handleOpenChangePassword('admin')}
         sheetStatus={sheetStatus}
         spreadsheetTitle={spreadsheetTitle}
         onOpenSheetsModal={() => setIsSheetsModalOpen(true)}
@@ -1241,13 +1353,17 @@ export default function App() {
 
         {/* Tab 3: Client Movement (Onboarded & Exit Clients) */}
         {activeTab === 'clients' && (
-          !isAdminLoggedIn ? (
+          !unlockedSections.clients ? (
             <SectionLockScreen
               sectionTitle="Client Movement (Onboard & Exit)"
-              sectionDescription="This section contains sensitive client onboarding classifications and exit reasons. Enter the admin passcode to unlock and view records."
-              currentPassword={adminPassword}
-              onUnlockSuccess={handleLoginSuccess}
-              onOpenChangePassword={() => setIsChangePasswordModalOpen(true)}
+              sectionDescription="This section contains sensitive client onboarding classifications and exit reasons. Enter the section passcode to unlock and view records."
+              currentPassword={passcodes.clients}
+              presetPassword={DEFAULT_SECTION_PASSCODE}
+              passcodeLabel="section passcode"
+              onUnlockSuccess={() =>
+                setUnlockedSections((prev) => ({ ...prev, clients: true }))
+              }
+              onOpenChangePassword={() => handleOpenChangePassword('sections')}
             />
           ) : (
             <ClientMovementView
@@ -1258,20 +1374,33 @@ export default function App() {
               onOpenAddClient={handleOpenAddClient}
               onEditClient={handleEditClient}
               onDeleteClient={handleDeleteClient}
-              onRequireAdminAuth={requireAdminAuth}
+              onRequireAdminAuth={(action) => {
+                if (unlockedSections.clients) {
+                  action();
+                } else {
+                  setActiveTab('clients');
+                }
+              }}
+              onLockSection={() =>
+                setUnlockedSections((prev) => ({ ...prev, clients: false }))
+              }
             />
           )
         )}
 
         {/* Tab 4: Device Allocation for Admins */}
         {activeTab === 'devices' && (
-          !isAdminLoggedIn ? (
+          !unlockedSections.devices ? (
             <SectionLockScreen
               sectionTitle="Device & SIM Allocation"
-              sectionDescription="This section contains sensitive admin device hardware, IMEI numbers, and company SIM lines. Enter the admin passcode to unlock and view allocations."
-              currentPassword={adminPassword}
-              onUnlockSuccess={handleLoginSuccess}
-              onOpenChangePassword={() => setIsChangePasswordModalOpen(true)}
+              sectionDescription="This section contains sensitive admin device hardware, IMEI numbers, and company SIM lines. Enter the section passcode to unlock and view allocations."
+              currentPassword={passcodes.devices}
+              presetPassword={DEFAULT_SECTION_PASSCODE}
+              passcodeLabel="section passcode"
+              onUnlockSuccess={() =>
+                setUnlockedSections((prev) => ({ ...prev, devices: true }))
+              }
+              onOpenChangePassword={() => handleOpenChangePassword('sections')}
             />
           ) : (
             <DeviceAllocationView
@@ -1281,21 +1410,53 @@ export default function App() {
               onOpenAddDevice={handleOpenAddDevice}
               onEditDevice={handleEditDevice}
               onDeleteDevice={handleDeleteDevice}
-              onRequireAdminAuth={requireAdminAuth}
+              onRequireAdminAuth={(action) => {
+                if (unlockedSections.devices) {
+                  action();
+                } else {
+                  setActiveTab('devices');
+                }
+              }}
+              onLockSection={() =>
+                setUnlockedSections((prev) => ({ ...prev, devices: false }))
+              }
             />
           )
         )}
 
         {/* Tab 5: Team Details Directory */}
         {activeTab === 'team' && (
-          <TeamDetailsView
-            teamMembers={teamMembers}
-            globalSearchQuery={searchQuery}
-            onOpenAddMember={handleOpenAddTeamMember}
-            onEditMember={handleEditTeamMember}
-            onDeleteMember={handleDeleteTeamMember}
-            onRequireAdminAuth={requireAdminAuth}
-          />
+          !unlockedSections.team ? (
+            <SectionLockScreen
+              sectionTitle="Team Details Directory"
+              sectionDescription="This section contains personal and office contact numbers, mail IDs, and residential addresses of team members. Enter the section passcode to unlock and view records."
+              currentPassword={passcodes.team}
+              presetPassword={DEFAULT_SECTION_PASSCODE}
+              passcodeLabel="section passcode"
+              onUnlockSuccess={() =>
+                setUnlockedSections((prev) => ({ ...prev, team: true }))
+              }
+              onOpenChangePassword={() => handleOpenChangePassword('sections')}
+            />
+          ) : (
+            <TeamDetailsView
+              teamMembers={teamMembers}
+              globalSearchQuery={searchQuery}
+              onOpenAddMember={handleOpenAddTeamMember}
+              onEditMember={handleEditTeamMember}
+              onDeleteMember={handleDeleteTeamMember}
+              onRequireAdminAuth={(action) => {
+                if (unlockedSections.team) {
+                  action();
+                } else {
+                  setActiveTab('team');
+                }
+              }}
+              onLockSection={() =>
+                setUnlockedSections((prev) => ({ ...prev, team: false }))
+              }
+            />
+          )
         )}
       </main>
 
@@ -1357,14 +1518,15 @@ export default function App() {
         isOpen={isAdminLoginModalOpen}
         onClose={() => setIsAdminLoginModalOpen(false)}
         onLoginSuccess={handleLoginSuccess}
-        currentPassword={adminPassword}
-        onOpenChangePassword={() => setIsChangePasswordModalOpen(true)}
+        currentPassword={passcodes.admin}
       />
 
       <ChangePasswordModal
         isOpen={isChangePasswordModalOpen}
         onClose={() => setIsChangePasswordModalOpen(false)}
-        currentPassword={adminPassword}
+        passcodes={passcodes}
+        defaultTarget={changePasswordTarget}
+        isAdminLoggedIn={isAdminLoggedIn}
         expectedUsername={adminUsername}
         isSheetConnected={isSheetWriteReady}
         onChangePassword={handleChangePassword}

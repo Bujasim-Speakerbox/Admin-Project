@@ -5,6 +5,8 @@ interface SectionLockScreenProps {
   sectionTitle: string;
   sectionDescription: string;
   currentPassword: string;
+  presetPassword?: string;
+  passcodeLabel?: string;
   onUnlockSuccess: () => void;
   onOpenChangePassword?: () => void;
 }
@@ -13,6 +15,8 @@ export const SectionLockScreen: React.FC<SectionLockScreenProps> = ({
   sectionTitle,
   sectionDescription,
   currentPassword,
+  presetPassword,
+  passcodeLabel = 'section passcode',
   onUnlockSuccess,
   onOpenChangePassword,
 }) => {
@@ -27,7 +31,7 @@ export const SectionLockScreen: React.FC<SectionLockScreenProps> = ({
       setEnteredPassword('');
       onUnlockSuccess();
     } else {
-      setError('Incorrect passcode. Please enter the correct admin passcode.');
+      setError(`Incorrect passcode for ${sectionTitle}. Please enter the ${passcodeLabel}.`);
     }
   };
 
@@ -69,7 +73,7 @@ export const SectionLockScreen: React.FC<SectionLockScreenProps> = ({
                   setEnteredPassword(e.target.value);
                   setError('');
                 }}
-                placeholder="Enter admin passcode to unlock..."
+                placeholder={`Enter ${passcodeLabel} to unlock...`}
                 className="w-full pl-10 pr-10 py-3 text-sm bg-zinc-50 border border-zinc-300 rounded-2xl focus:outline-none focus:ring-2 focus:ring-orange-500 focus:bg-white text-black placeholder-zinc-400 font-semibold text-center transition-all shadow-inner"
               />
               <KeyRound className="w-4 h-4 text-zinc-400 absolute left-3.5 top-3.5" />
@@ -104,10 +108,14 @@ export const SectionLockScreen: React.FC<SectionLockScreenProps> = ({
         {/* Footer Quick Options */}
         <div className="pt-4 border-t border-zinc-100 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-zinc-500">
           <div className="flex items-center gap-1.5">
-            {currentPassword === '12345' ? (
-              <span className="font-medium text-orange-600">Preset passcode: 12345</span>
+            {presetPassword && currentPassword === presetPassword ? (
+              <span className="font-medium text-orange-600">
+                Preset passcode: {presetPassword}
+              </span>
             ) : (
-              <span className="font-medium text-zinc-500">Protected by admin passcode</span>
+              <span className="font-medium text-zinc-500">
+                Protected by {passcodeLabel}
+              </span>
             )}
           </div>
 
@@ -118,7 +126,7 @@ export const SectionLockScreen: React.FC<SectionLockScreenProps> = ({
               className="text-zinc-600 hover:text-black font-semibold hover:underline cursor-pointer flex items-center gap-1"
             >
               <KeyRound className="w-3.5 h-3.5 text-orange-600" />
-              <span>Change Passcode</span>
+              <span>Change Passcode (Admin Login)</span>
             </button>
           )}
         </div>
