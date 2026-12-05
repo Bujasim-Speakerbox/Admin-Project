@@ -25,6 +25,7 @@ import { StatsBar } from './components/StatsBar';
 import { AdminCard } from './components/AdminCard';
 import { AdminKanbanBoard } from './components/AdminKanbanBoard';
 import { ProjectsView } from './components/ProjectsView';
+import { ScopeManagementView } from './components/ScopeManagementView';
 import { ClientMovementView } from './components/ClientMovementView';
 import { DeviceAllocationView } from './components/DeviceAllocationView';
 import { TeamDetailsView } from './components/TeamDetailsView';
@@ -43,7 +44,7 @@ import {
 } from './components/modals/GoogleSheetsModal';
 import { SectionLockScreen } from './components/SectionLockScreen';
 import { AdminDesignerAllotment } from './components/AdminDesignerAllotment';
-import { ActiveTab, Admin, Project, ProjectStatus, Designer, ProjectType, ClientMovement, ClientMovementType, DeviceAllocation, TeamMember } from './types';
+import { ActiveTab, Admin, Project, ProjectScope, ProjectStatus, Designer, ProjectType, ClientMovement, ClientMovementType, DeviceAllocation, TeamMember } from './types';
 import { INITIAL_ADMINS, INITIAL_PROJECTS, INITIAL_DESIGNERS, INITIAL_CLIENT_MOVEMENTS, INITIAL_DEVICES, INITIAL_TEAM_MEMBERS } from './data/initialData';
 import {
   reorderByIds,
@@ -697,6 +698,51 @@ export default function App() {
         runSheetWrite(
           writeProjectsToSheet(webAppUrl, nextProjects),
           'updating project status'
+        );
+      }
+    });
+  };
+
+  const handleUpdateProjectScopeCount = (
+    projectId: string,
+    scope: ProjectScope,
+    countValue: string
+  ) => {
+    requireAdminAuth(() => {
+      const parsedCount = parseInt(countValue.trim(), 10);
+      const isValidPositive = !isNaN(parsedCount) && parsedCount > 0;
+
+      const nextProjects = projects.map((p) => {
+        if (p.id !== projectId) return p;
+        const currentScopes = Array.isArray(p.scopes) ? p.scopes : [];
+        const nextScopes = isValidPositive
+          ? currentScopes.includes(scope)
+            ? currentScopes
+            : [...currentScopes, scope]
+          : currentScopes.filter((s) => s !== scope);
+
+        const nextDeliverables: Partial<Record<ProjectScope, string>> = {
+          ...(p.scopeDeliverables || {}),
+        };
+        if (isValidPositive) {
+          nextDeliverables[scope] = String(parsedCount);
+        } else {
+          delete nextDeliverables[scope];
+        }
+
+        return {
+          ...p,
+          scopes: nextScopes,
+          scopeDeliverables:
+            Object.keys(nextDeliverables).length > 0 ? nextDeliverables : undefined,
+        };
+      });
+
+      setProjects(nextProjects);
+      if (isSheetWriteReady) {
+        runSheetWrite(
+          writeProjectsToSheet(webAppUrl, nextProjects),
+          'updating project scope count'
         );
       }
     });
@@ -1488,6 +1534,21 @@ export default function App() {
             onEditProject={handleEditProject}
             onDeleteProject={handleDeleteProject}
             onQuickStatusChange={handleQuickStatusChange}
+            onReorderProjects={handleReorderProjects}
+          />
+        )}
+
+        {/* Tab 2b: Scope Management (List View) */}
+        {activeTab === 'scope' && (
+          <ScopeManagementView
+            projects={projects}
+            admins={admins}
+            globalSearchQuery={searchQuery}
+            isAdminLoggedIn={isAdminLoggedIn}
+            onAddProject={() => handleOpenAddProject()}
+            onEditProject={handleEditProject}
+            onRequireAdminAuth={requireAdminAuth}
+            onUpdateProjectScopeCount={handleUpdateProjectScopeCount}
             onReorderProjects={handleReorderProjects}
           />
         )}

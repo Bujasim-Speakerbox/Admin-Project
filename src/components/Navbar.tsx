@@ -20,7 +20,8 @@ import {
   RefreshCw,
   Loader2,
   AlertCircle,
-  Contact
+  Contact,
+  ListChecks
 } from 'lucide-react';
 import { ActiveTab } from '../types';
 import { SheetConnectionStatus } from './modals/GoogleSheetsModal';
@@ -326,9 +327,21 @@ export const Navbar: React.FC<NavbarProps> = ({
             <span>All Projects Directory</span>
           </button>
           <button
+            id="tab-scope"
+            onClick={() => setActiveTab('scope')}
+            className={`pb-3 text-sm flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap ${
+              activeTab === 'scope'
+                ? 'border-b-2 border-orange-500 text-orange-600 font-bold'
+                : 'border-transparent text-zinc-600 hover:text-black hover:border-zinc-300 font-semibold'
+            }`}
+          >
+            <ListChecks className="w-4 h-4" />
+            <span>Scope Management</span>
+          </button>
+          <button
             id="tab-clients"
             onClick={() => setActiveTab('clients')}
-            className={`pb-3 text-sm flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap ${
+            className={`pb-3 text-sm flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
               activeTab === 'clients'
                 ? 'border-b-2 border-orange-500 text-orange-600 font-bold'
                 : 'border-transparent text-zinc-600 hover:text-black hover:border-zinc-300 font-semibold'
@@ -337,21 +350,27 @@ export const Navbar: React.FC<NavbarProps> = ({
             <TrendingUp className="w-4 h-4" />
             <span>Client Movement (Onboarded & Exit)</span>
             {!unlockedSections.clients ? (
-              <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-bold bg-pink-50 text-pink-700 border border-pink-200">
-                <Lock className="w-2.5 h-2.5" />
-                Locked
+              <span
+                title="Locked"
+                aria-label="Locked"
+                className="inline-flex items-center justify-center p-1 rounded bg-pink-50 text-pink-700 border border-pink-200"
+              >
+                <Lock className="w-3 h-3" />
               </span>
             ) : (
-              <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                <Unlock className="w-2.5 h-2.5" />
-                Unlocked
+              <span
+                title="Unlocked"
+                aria-label="Unlocked"
+                className="inline-flex items-center justify-center p-1 rounded bg-emerald-50 text-emerald-700 border border-emerald-200"
+              >
+                <Unlock className="w-3 h-3" />
               </span>
             )}
           </button>
           <button
             id="tab-devices"
             onClick={() => setActiveTab('devices')}
-            className={`pb-3 text-sm flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap ${
+            className={`pb-3 text-sm flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
               activeTab === 'devices'
                 ? 'border-b-2 border-orange-500 text-orange-600 font-bold'
                 : 'border-transparent text-zinc-600 hover:text-black hover:border-zinc-300 font-semibold'
@@ -360,21 +379,27 @@ export const Navbar: React.FC<NavbarProps> = ({
             <Smartphone className="w-4 h-4" />
             <span>Device Allocation</span>
             {!unlockedSections.devices ? (
-              <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-bold bg-pink-50 text-pink-700 border border-pink-200">
-                <Lock className="w-2.5 h-2.5" />
-                Locked
+              <span
+                title="Locked"
+                aria-label="Locked"
+                className="inline-flex items-center justify-center p-1 rounded bg-pink-50 text-pink-700 border border-pink-200"
+              >
+                <Lock className="w-3 h-3" />
               </span>
             ) : (
-              <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                <Unlock className="w-2.5 h-2.5" />
-                Unlocked
+              <span
+                title="Unlocked"
+                aria-label="Unlocked"
+                className="inline-flex items-center justify-center p-1 rounded bg-emerald-50 text-emerald-700 border border-emerald-200"
+              >
+                <Unlock className="w-3 h-3" />
               </span>
             )}
           </button>
           <button
             id="tab-team"
             onClick={() => setActiveTab('team')}
-            className={`pb-3 text-sm flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap ${
+            className={`pb-3 text-sm flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
               activeTab === 'team'
                 ? 'border-b-2 border-orange-500 text-orange-600 font-bold'
                 : 'border-transparent text-zinc-600 hover:text-black hover:border-zinc-300 font-semibold'
@@ -383,14 +408,20 @@ export const Navbar: React.FC<NavbarProps> = ({
             <Contact className="w-4 h-4" />
             <span>Team Details</span>
             {!unlockedSections.team ? (
-              <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-bold bg-pink-50 text-pink-700 border border-pink-200">
-                <Lock className="w-2.5 h-2.5" />
-                Locked
+              <span
+                title="Locked"
+                aria-label="Locked"
+                className="inline-flex items-center justify-center p-1 rounded bg-pink-50 text-pink-700 border border-pink-200"
+              >
+                <Lock className="w-3 h-3" />
               </span>
             ) : (
-              <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                <Unlock className="w-2.5 h-2.5" />
-                Unlocked
+              <span
+                title="Unlocked"
+                aria-label="Unlocked"
+                className="inline-flex items-center justify-center p-1 rounded bg-emerald-50 text-emerald-700 border border-emerald-200"
+              >
+                <Unlock className="w-3 h-3" />
               </span>
             )}
           </button>

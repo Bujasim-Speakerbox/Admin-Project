@@ -70,7 +70,7 @@ function clearAllSheetData() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   var emptyTables = [
     { name: 'Admins', headers: ['id', 'name', 'email', 'department', 'color', 'avatarUrl'] },
-    { name: 'Projects', headers: ['id', 'name', 'adminId', 'designerId', 'status', 'priority', 'projectType', 'billingCycle', 'category', 'description', 'startDate', 'endDate', 'dueDate', 'createdAt'] },
+    { name: 'Projects', headers: ['id', 'name', 'adminId', 'designerId', 'status', 'priority', 'projectType', 'billingCycle', 'category', 'description', 'scopes', 'scopeDeliverables', 'startDate', 'endDate', 'dueDate', 'createdAt'] },
     { name: 'Designers', headers: ['id', 'name', 'email', 'role', 'status', 'phone', 'allocatedAdminIds', 'avatarUrl'] },
     { name: 'ClientMovements', headers: ['id', 'clientType', 'projectName', 'projectId', 'adminId', 'month', 'date', 'brandType', 'projectType', 'exitReason', 'notes', 'createdAt'] },
     { name: 'DeviceAllocations', headers: ['id', 'adminId', 'adminName', 'deviceName', 'simNumber', 'deviceType', 'carrier', 'imeiOrSerial', 'status', 'allocatedDate', 'notes', 'createdAt'] },
@@ -173,7 +173,7 @@ function setupAdminProjectManagerSheet() {
     },
     {
       name: 'Projects',
-      headers: ['id', 'name', 'adminId', 'designerId', 'status', 'priority', 'projectType', 'billingCycle', 'category', 'description', 'startDate', 'endDate', 'dueDate', 'createdAt'],
+      headers: ['id', 'name', 'adminId', 'designerId', 'status', 'priority', 'projectType', 'billingCycle', 'category', 'description', 'scopes', 'scopeDeliverables', 'startDate', 'endDate', 'dueDate', 'createdAt'],
       rows: []
     },
     {

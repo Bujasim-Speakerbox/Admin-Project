@@ -1,6 +1,15 @@
 import React, { useState, useEffect } from 'react';
-import { X, FolderPlus, Save, Calendar } from 'lucide-react';
-import { Admin, Project, ProjectPriority, ProjectStatus, ProjectType, BillingCycle } from '../../types';
+import { X, FolderPlus, Save, Calendar, ListChecks } from 'lucide-react';
+import {
+  Admin,
+  Project,
+  ProjectPriority,
+  ProjectScope,
+  PROJECT_SCOPES,
+  ProjectStatus,
+  ProjectType,
+  BillingCycle,
+} from '../../types';
 
 interface ProjectModalProps {
   isOpen: boolean;
@@ -37,6 +46,9 @@ export const ProjectModal: React.FC<ProjectModalProps> = ({
   const [category, setCategory] = useState('');
   const [projectType, setProjectType] = useState<ProjectType>('social_media');
   const [billingCycle, setBillingCycle] = useState<BillingCycle>('1 to 30 or 31');
+  const [scopeDeliverables, setScopeDeliverables] = useState<
+    Partial<Record<ProjectScope, string>>
+  >({});
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
 
@@ -61,6 +73,19 @@ export const ProjectModal: React.FC<ProjectModalProps> = ({
         ? 'Content'
         : 'Execution';
 
+      const nextCounts: Partial<Record<ProjectScope, string>> = {};
+      const existingScopes = Array.isArray(initialProject.scopes)
+        ? initialProject.scopes
+        : [];
+      PROJECT_SCOPES.forEach((scope) => {
+        const stored = initialProject.scopeDeliverables?.[scope];
+        if (stored && stored.trim()) {
+          nextCounts[scope] = stored.trim();
+        } else if (existingScopes.includes(scope)) {
+          nextCounts[scope] = '1';
+        }
+      });
+
       setName(initialProject.name);
       setAdminId(initialProject.adminId);
       setStatus(initialProject.status);
@@ -68,6 +93,7 @@ export const ProjectModal: React.FC<ProjectModalProps> = ({
       setCategory(initialProject.category || '');
       setProjectType(initialProject.projectType || 'social_media');
       setBillingCycle(initialProject.billingCycle || '1 to 30 or 31');
+      setScopeDeliverables(nextCounts);
       setStartDate(initialProject.startDate || initialProject.createdAt || '');
       setEndDate(initialProject.endDate || initialProject.dueDate || '');
     } else {
@@ -79,6 +105,7 @@ export const ProjectModal: React.FC<ProjectModalProps> = ({
       setCategory('');
       setProjectType(defaultProjectType);
       setBillingCycle('1 to 30 or 31');
+      setScopeDeliverables({});
       setStartDate(today);
       setEndDate('');
     }
@@ -106,9 +133,32 @@ export const ProjectModal: React.FC<ProjectModalProps> = ({
     }
   };
 
+  const handleScopeCountChange = (scope: ProjectScope, rawValue: string) => {
+    const digitsOnly = rawValue.replace(/[^0-9]/g, '');
+    setScopeDeliverables((prev) => ({
+      ...prev,
+      [scope]: digitsOnly,
+    }));
+  };
+
+  const hasAnyScopeCount = PROJECT_SCOPES.some((scope) => {
+    const num = parseInt(scopeDeliverables[scope] || '', 10);
+    return !isNaN(num) && num > 0;
+  });
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim()) return;
+
+    const activeScopes: ProjectScope[] = [];
+    const cleanedDeliverables: Partial<Record<ProjectScope, string>> = {};
+    PROJECT_SCOPES.forEach((scope) => {
+      const num = parseInt((scopeDeliverables[scope] || '').trim(), 10);
+      if (!isNaN(num) && num > 0) {
+        activeScopes.push(scope);
+        cleanedDeliverables[scope] = String(num);
+      }
+    });
 
     onSave({
       id: initialProject?.id,
@@ -119,6 +169,9 @@ export const ProjectModal: React.FC<ProjectModalProps> = ({
       category: category.trim() || (projectType === 'branding' ? 'Branding' : 'Social Media'),
       projectType,
       billingCycle,
+      scopes: activeScopes,
+      scopeDeliverables:
+        Object.keys(cleanedDeliverables).length > 0 ? cleanedDeliverables : undefined,
       startDate: startDate || undefined,
       endDate: endDate || undefined,
     });
@@ -128,7 +181,7 @@ export const ProjectModal: React.FC<ProjectModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
-      <div id="project-modal-container" className="bg-white rounded-2xl max-w-md w-full shadow-2xl overflow-hidden border border-zinc-200">
+      <div id="project-modal-container" className="bg-white rounded-2xl max-w-lg w-full shadow-2xl overflow-hidden border border-zinc-200">
         <div className="flex items-center justify-between px-6 py-4 border-b border-zinc-200 bg-zinc-50">
           <h3 className="text-base font-bold text-black flex items-center gap-2">
             <FolderPlus className="w-5 h-5 text-orange-600" />
@@ -273,6 +326,62 @@ export const ProjectModal: React.FC<ProjectModalProps> = ({
               placeholder="e.g. Branding, UI/UX, Packaging, Retail"
               className="w-full px-3 py-2 text-sm bg-white border border-zinc-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500 text-black placeholder-zinc-400 font-medium"
             />
+          </div>
+
+          {/* Project Scope Numeric Counts (Shown in Scope Management Section) */}
+          <div className="pt-1">
+            <div className="flex items-center justify-between mb-1.5">
+              <label className="text-xs font-bold text-black uppercase tracking-wider flex items-center gap-1.5">
+                <ListChecks className="w-3.5 h-3.5 text-orange-600" />
+                <span>Project Scope Counts</span>
+              </label>
+              {hasAnyScopeCount && (
+                <button
+                  type="button"
+                  onClick={() => setScopeDeliverables({})}
+                  className="text-[11px] font-semibold text-zinc-500 hover:text-black cursor-pointer"
+                >
+                  Clear Counts
+                </button>
+              )}
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+              {PROJECT_SCOPES.map((scope) => {
+                const inputId = `project-scope-qty-${scope.toLowerCase().replace(/\s+/g, '-')}`;
+                const val = scopeDeliverables[scope] || '';
+                const hasValue = parseInt(val, 10) > 0;
+                return (
+                  <label
+                    key={scope}
+                    htmlFor={inputId}
+                    className={`flex flex-col gap-1 px-2.5 py-2 rounded-lg border transition-colors ${
+                      hasValue
+                        ? 'bg-orange-50/70 border-orange-300'
+                        : 'bg-zinc-50/70 border-zinc-200 focus-within:border-orange-400 focus-within:bg-white'
+                    }`}
+                  >
+                    <span className="text-[11px] font-bold text-zinc-700">
+                      {scope}
+                    </span>
+                    <input
+                      id={inputId}
+                      type="number"
+                      min={0}
+                      step={1}
+                      inputMode="numeric"
+                      value={val}
+                      onChange={(e) => handleScopeCountChange(scope, e.target.value)}
+                      placeholder="0"
+                      className="w-full px-2 py-1 text-sm font-mono font-bold tabular-nums bg-white border border-zinc-300 rounded-md focus:outline-none focus:ring-2 focus:ring-orange-500 text-black placeholder-zinc-400"
+                    />
+                  </label>
+                );
+              })}
+            </div>
+            <p className="text-[11px] text-zinc-500 mt-1">
+              Enter scope counts for Scope Management (hidden on Admins &amp; Assignments).
+            </p>
           </div>
 
           <div className="grid grid-cols-2 gap-3">

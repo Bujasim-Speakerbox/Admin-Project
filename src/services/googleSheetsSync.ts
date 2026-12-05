@@ -8,6 +8,8 @@ import {
   DeviceType,
   Project,
   ProjectPriority,
+  ProjectScope,
+  PROJECT_SCOPES,
   ProjectStatus,
   ProjectType,
   TeamMember,
@@ -54,6 +56,8 @@ export const TAB_HEADERS: Record<string, string[]> = {
     'billingCycle',
     'category',
     'description',
+    'scopes',
+    'scopeDeliverables',
     'startDate',
     'endDate',
     'dueDate',
@@ -169,6 +173,10 @@ function serializeProjects(projects: Project[]): string[][] {
       p.billingCycle || '1 to 30 or 31',
       p.category || '',
       p.description || '',
+      Array.isArray(p.scopes) ? p.scopes.join(', ') : '',
+      p.scopeDeliverables && Object.keys(p.scopeDeliverables).length > 0
+        ? JSON.stringify(p.scopeDeliverables)
+        : '',
       p.startDate || '',
       p.endDate || '',
       p.dueDate || '',
@@ -322,6 +330,36 @@ function parseProjects(values?: string[][]): Project[] {
     return 'Execution';
   };
 
+  const parseScopeList = (raw?: string): ProjectScope[] => {
+    if (!raw) return [];
+    return raw
+      .split(',')
+      .map((s) => s.trim())
+      .filter((s): s is ProjectScope =>
+        PROJECT_SCOPES.includes(s as ProjectScope)
+      );
+  };
+
+  const parseScopeDeliverables = (
+    raw?: string
+  ): Partial<Record<ProjectScope, string>> | undefined => {
+    if (!raw) return undefined;
+    try {
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== 'object') return undefined;
+      const result: Partial<Record<ProjectScope, string>> = {};
+      PROJECT_SCOPES.forEach((scope) => {
+        const val = (parsed as Record<string, unknown>)[scope];
+        if (typeof val === 'string' && val.trim()) {
+          result[scope] = val.trim();
+        }
+      });
+      return Object.keys(result).length > 0 ? result : undefined;
+    } catch {
+      return undefined;
+    }
+  };
+
   return rowsToObjects(values)
     .filter((r) => r.id || r.name)
     .map((r, i) => ({
@@ -341,6 +379,8 @@ function parseProjects(values?: string[][]): Project[] {
         : '1 to 30 or 31',
       category: r.category || undefined,
       description: r.description || undefined,
+      scopes: parseScopeList(r.scopes),
+      scopeDeliverables: parseScopeDeliverables(r.scopeDeliverables),
       startDate: r.startDate || undefined,
       endDate: r.endDate || undefined,
       dueDate: r.dueDate || undefined,

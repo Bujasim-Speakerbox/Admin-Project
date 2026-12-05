@@ -14,6 +14,21 @@ export type BillingCycle =
   | '20 to 20'
   | '25 to 25';
 
+export type ProjectScope =
+  | 'Creatives'
+  | 'Videos'
+  | 'Grid Post'
+  | 'Stories'
+  | 'Collaterals';
+
+export const PROJECT_SCOPES: ProjectScope[] = [
+  'Creatives',
+  'Videos',
+  'Grid Post',
+  'Stories',
+  'Collaterals',
+];
+
 export interface Project {
   id: string;
   name: string;
@@ -25,6 +40,8 @@ export interface Project {
   category?: string;
   projectType?: ProjectType; // 'social_media' or 'branding'
   billingCycle?: BillingCycle; // 1 to 30 or 31, 5 to 5, 10 to 10, 15 to 15, 20 to 20, 25 to 25
+  scopes?: ProjectScope[]; // Creatives, Videos, Grid Post, Stories, Collaterals
+  scopeDeliverables?: Partial<Record<ProjectScope, string>>; // Optional count/notes per scope
   startDate?: string;
   endDate?: string;
   dueDate?: string;
@@ -96,4 +113,4 @@ export interface TeamMember {
   createdAt: string;
 }
 
-export type ActiveTab = 'admins' | 'projects' | 'clients' | 'devices' | 'team';
+export type ActiveTab = 'admins' | 'projects' | 'scope' | 'clients' | 'devices' | 'team';
