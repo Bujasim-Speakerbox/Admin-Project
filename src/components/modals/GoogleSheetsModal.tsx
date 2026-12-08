@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   FileSpreadsheet,
   X,
@@ -68,6 +68,13 @@ export const GoogleSheetsModal: React.FC<GoogleSheetsModalProps> = ({
 
   const webAppSnippet = useMemo(() => generateWebAppEndpointSnippet(), []);
   const fullAppsScriptCode = useMemo(() => generateGoogleAppsScript(), []);
+
+  useEffect(() => {
+    if (isOpen) {
+      setUrlInput(webAppUrl || '');
+      setErrorMsg(null);
+    }
+  }, [isOpen, webAppUrl]);
 
   if (!isOpen) return null;
 

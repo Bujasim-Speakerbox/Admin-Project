@@ -143,7 +143,7 @@ export const ScopeManagementView: React.FC<ScopeManagementViewProps> = ({
 
     if (sortMode === 'alphabetical') {
       return [...matches].sort((a, b) =>
-        a.name.trim().localeCompare(b.name.trim(), undefined, { sensitivity: 'base' })
+        (a.name || '').trim().localeCompare((b.name || '').trim(), undefined, { sensitivity: 'base' })
       );
     }
 
@@ -692,6 +692,11 @@ export const ScopeManagementView: React.FC<ScopeManagementViewProps> = ({
                                               min={0}
                                               step={1}
                                               inputMode="numeric"
+                                              draggable={false}
+                                              onDragStart={(e) => {
+                                                e.preventDefault();
+                                                e.stopPropagation();
+                                              }}
                                               readOnly={!isAdminLoggedIn}
                                               value={displayValue}
                                               placeholder="0"
@@ -740,6 +745,216 @@ export const ScopeManagementView: React.FC<ScopeManagementViewProps> = ({
                         </div>
                       );
                     })}
+                    {(() => {
+                      if (selectedAdminId !== 'all') return null;
+                      const adminIdSet = new Set(admins.map((a) => a.id));
+                      const unassignedProjects = section.items.filter(
+                        (p) => !p.adminId || !adminIdSet.has(p.adminId)
+                      );
+                      if (unassignedProjects.length === 0) return null;
+
+                      return (
+                        <div
+                          key={`${section.id}-unassigned`}
+                          onDragOver={(e) => {
+                            if (!draggedProjectId) return;
+                            e.preventDefault();
+                            e.dataTransfer.dropEffect = 'move';
+                            if (dragOverAdminId !== '__unassigned__') {
+                              setDragOverAdminId('__unassigned__');
+                            }
+                          }}
+                          onDrop={(e) => {
+                            e.preventDefault();
+                            if (draggedProjectId && onMoveProjectCard) {
+                              setSortMode('custom');
+                              onMoveProjectCard(draggedProjectId, '');
+                            }
+                            resetColumnDrag();
+                          }}
+                          className={`w-[290px] sm:w-[310px] shrink-0 bg-zinc-100/80 rounded-2xl border flex flex-col max-h-[calc(100vh-200px)] shadow-xs overflow-hidden transition-all ${
+                            dragOverAdminId === '__unassigned__' && draggedProjectId
+                              ? 'border-orange-500 ring-2 ring-orange-200 bg-orange-50/40'
+                              : 'border-zinc-200'
+                          }`}
+                        >
+                          <div className="px-3 py-2.5 border-b border-zinc-200 flex items-center justify-between bg-white border-t-[3px] border-t-zinc-400">
+                            <div className="flex items-center gap-1.5 min-w-0">
+                              <h4 className="text-xs font-black text-zinc-700 tracking-wider uppercase truncate">
+                                Unassigned
+                              </h4>
+                              <span className="px-2 py-0.5 text-[10px] font-bold text-zinc-700 bg-zinc-100 rounded-full shrink-0 tabular-nums">
+                                {unassignedProjects.length}
+                              </span>
+                            </div>
+                          </div>
+
+                          <div className="p-2 overflow-y-auto space-y-2 flex-1 custom-scrollbar">
+                            {unassignedProjects.map((project) => {
+                              const projectScopes = Array.isArray(project.scopes)
+                                ? project.scopes
+                                : [];
+                              const isDraggingCard = draggedProjectId === project.id;
+                              const isCardTarget =
+                                dragOverProjectId === project.id &&
+                                draggedProjectId !== project.id;
+
+                              return (
+                                <div
+                                  key={project.id}
+                                  draggable={Boolean(onMoveProjectCard || onReorderProjects)}
+                                  onDragStart={(e) => {
+                                    e.stopPropagation();
+                                    setDraggedProjectId(project.id);
+                                    e.dataTransfer.effectAllowed = 'move';
+                                    e.dataTransfer.setData('text/plain', project.id);
+                                  }}
+                                  onDragOver={(e) => {
+                                    if (!draggedProjectId) return;
+                                    e.preventDefault();
+                                    e.stopPropagation();
+                                    e.dataTransfer.dropEffect = 'move';
+                                    setDragOverProjectId(project.id);
+                                    setDragOverAdminId('__unassigned__');
+                                  }}
+                                  onDrop={(e) => {
+                                    if (!draggedProjectId) return;
+                                    e.preventDefault();
+                                    e.stopPropagation();
+                                    if (draggedProjectId !== project.id) {
+                                      setSortMode('custom');
+                                      if (onMoveProjectCard) {
+                                        onMoveProjectCard(draggedProjectId, '', project.id);
+                                      } else if (onReorderProjects) {
+                                        onReorderProjects(draggedProjectId, project.id);
+                                      }
+                                    }
+                                    resetColumnDrag();
+                                  }}
+                                  onDragEnd={(e) => {
+                                    e.stopPropagation();
+                                    resetColumnDrag();
+                                  }}
+                                  className={`bg-white border rounded-xl p-3 shadow-xs transition-all cursor-grab active:cursor-grabbing ${
+                                    isDraggingCard
+                                      ? 'opacity-45 border-orange-400 scale-[0.98]'
+                                      : isCardTarget
+                                      ? 'border-orange-500 ring-2 ring-orange-200 bg-orange-50/40'
+                                      : 'border-zinc-200 hover:border-orange-300'
+                                  }`}
+                                >
+                                  <div className="flex items-center justify-between gap-2 mb-2.5">
+                                    <div className="flex items-center gap-1.5 min-w-0">
+                                      <GripVertical className="w-3.5 h-3.5 text-zinc-300 shrink-0" />
+                                      <p className="text-xs font-black text-black truncate">
+                                        {project.name}
+                                      </p>
+                                    </div>
+                                    <button
+                                      type="button"
+                                      onClick={() => onEditProject(project)}
+                                      title="Edit Project & Scopes"
+                                      className="p-1 text-zinc-400 hover:text-orange-600 hover:bg-orange-50 rounded transition-colors cursor-pointer shrink-0"
+                                    >
+                                      <Edit2 className="w-3 h-3" />
+                                    </button>
+                                  </div>
+
+                                  <div className="grid grid-cols-5 gap-1.5">
+                                    {PROJECT_SCOPES.map((scope) => {
+                                      const cellKey = `${project.id}:${scope}`;
+                                      const storedRaw = project.scopeDeliverables?.[scope];
+                                      const fallbackFromLegacy =
+                                        !storedRaw && projectScopes.includes(scope) ? '1' : '';
+                                      const committedValue = storedRaw || fallbackFromLegacy;
+                                      const displayValue =
+                                        cellKey in draftCounts
+                                          ? draftCounts[cellKey]
+                                          : committedValue;
+                                      const numericValue = parseInt(displayValue || '0', 10);
+                                      const hasCount = !isNaN(numericValue) && numericValue > 0;
+
+                                      const commitCellValue = () => {
+                                        if (!(cellKey in draftCounts)) return;
+                                        const nextVal = draftCounts[cellKey];
+                                        setDraftCounts((prev) => {
+                                          const copy = { ...prev };
+                                          delete copy[cellKey];
+                                          return copy;
+                                        });
+                                        if (nextVal !== committedValue) {
+                                          onUpdateProjectScopeCount(project.id, scope, nextVal);
+                                        }
+                                      };
+
+                                      return (
+                                        <div key={scope} className="text-center">
+                                          <span
+                                            className="block text-[9px] font-bold text-zinc-500 truncate mb-0.5"
+                                            title={scope}
+                                          >
+                                            {scope === 'Grid Post'
+                                              ? 'Grid'
+                                              : scope === 'Collaterals'
+                                              ? 'Collat.'
+                                              : scope}
+                                          </span>
+                                          <input
+                                            type="number"
+                                            min={0}
+                                            step={1}
+                                            inputMode="numeric"
+                                            draggable={false}
+                                            onDragStart={(e) => {
+                                              e.preventDefault();
+                                              e.stopPropagation();
+                                            }}
+                                            readOnly={!isAdminLoggedIn}
+                                            value={displayValue}
+                                            placeholder="0"
+                                            onClick={() => {
+                                              if (!isAdminLoggedIn) {
+                                                onRequireAdminAuth(() => {});
+                                              }
+                                            }}
+                                            onChange={(e) => {
+                                              if (!isAdminLoggedIn) return;
+                                              const digitsOnly = e.target.value.replace(/[^0-9]/g, '');
+                                              setDraftCounts((prev) => ({
+                                                ...prev,
+                                                [cellKey]: digitsOnly,
+                                              }));
+                                            }}
+                                            onBlur={commitCellValue}
+                                            onKeyDown={(e) => {
+                                              if (e.key === 'Enter') {
+                                                (e.currentTarget as HTMLInputElement).blur();
+                                              } else if (e.key === 'Escape') {
+                                                setDraftCounts((prev) => {
+                                                  const copy = { ...prev };
+                                                  delete copy[cellKey];
+                                                  return copy;
+                                                });
+                                                (e.currentTarget as HTMLInputElement).blur();
+                                              }
+                                            }}
+                                            className={`w-full px-1 py-1 text-center font-mono font-bold tabular-nums text-[11px] rounded border transition-colors focus:outline-none focus:ring-2 focus:ring-orange-500 ${
+                                              hasCount
+                                                ? 'bg-orange-50/70 text-black border-orange-300'
+                                                : 'bg-zinc-50 text-zinc-500 border-zinc-200 hover:border-orange-300'
+                                            }`}
+                                          />
+                                        </div>
+                                      );
+                                    })}
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      );
+                    })()}
                   </div>
                 ) : (
                 <div className="bg-white border border-zinc-200 rounded-2xl shadow-xs overflow-hidden">
@@ -857,6 +1072,11 @@ export const ScopeManagementView: React.FC<ScopeManagementViewProps> = ({
                                       min={0}
                                       step={1}
                                       inputMode="numeric"
+                                      draggable={false}
+                                      onDragStart={(e) => {
+                                        e.preventDefault();
+                                        e.stopPropagation();
+                                      }}
                                       readOnly={!isAdminLoggedIn}
                                       value={displayValue}
                                       placeholder="0"

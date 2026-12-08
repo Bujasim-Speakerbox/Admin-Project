@@ -149,7 +149,7 @@ export const TeamDetailsView: React.FC<TeamDetailsViewProps> = ({
     return teamMembers.filter((member) => {
       if (
         selectedDesignation !== 'all' &&
-        member.designation.trim() !== selectedDesignation
+        (member.designation?.trim() || '') !== selectedDesignation
       ) {
         return false;
       }

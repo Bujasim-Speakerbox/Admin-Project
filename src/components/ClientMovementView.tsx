@@ -132,8 +132,13 @@ export const ClientMovementView: React.FC<ClientMovementViewProps> = ({
   const formatMonthLabel = (monthStr: string) => {
     if (!monthStr || monthStr === 'all') return 'All Months';
     try {
-      const [year, month] = monthStr.split('-');
-      const date = new Date(parseInt(year), parseInt(month) - 1, 1);
+      const parts = monthStr.split('-');
+      if (parts.length < 2) return monthStr;
+      const year = parseInt(parts[0], 10);
+      const month = parseInt(parts[1], 10);
+      if (isNaN(year) || isNaN(month) || month < 1 || month > 12) return monthStr;
+      const date = new Date(year, month - 1, 1);
+      if (isNaN(date.getTime())) return monthStr;
       return date.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
     } catch {
       return monthStr;
@@ -145,6 +150,7 @@ export const ClientMovementView: React.FC<ClientMovementViewProps> = ({
     if (!dateStr) return '';
     try {
       const date = new Date(dateStr);
+      if (isNaN(date.getTime())) return dateStr;
       return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
     } catch {
       return dateStr;
@@ -768,10 +774,10 @@ export const ClientMovementView: React.FC<ClientMovementViewProps> = ({
                           }
                         }}
                         onDrop={(e) => {
+                          if (!draggedMovement) return;
                           e.preventDefault();
                           e.stopPropagation();
                           if (
-                            draggedMovement &&
                             draggedMovement.id !== movement.id &&
                             draggedMovement.clientType === movement.clientType &&
                             onMoveClientMovement
@@ -967,13 +973,14 @@ export const ClientMovementView: React.FC<ClientMovementViewProps> = ({
                             }
                           }}
                           onDrop={(e) => {
-                            e.preventDefault();
-                            e.stopPropagation();
+                            if (!draggedSubSection && !draggedMovement) return;
                             if (
                               draggedSubSection &&
                               draggedSubSection.month === group.month &&
                               draggedSubSection.clientType !== subType
                             ) {
+                              e.preventDefault();
+                              e.stopPropagation();
                               handleSwapSubSections(draggedSubSection.clientType, subType);
                               setDraggedSubSection(null);
                               setDragOverSubSection(null);
@@ -984,11 +991,13 @@ export const ClientMovementView: React.FC<ClientMovementViewProps> = ({
                               draggedMovement.clientType === subType &&
                               onMoveClientMovement
                             ) {
+                              e.preventDefault();
+                              e.stopPropagation();
                               onMoveClientMovement(draggedMovement.id, group.month, subType);
+                              setDraggedMovement(null);
+                              setDragOverTarget(null);
+                              setDragOverMonthKey(null);
                             }
-                            setDraggedMovement(null);
-                            setDragOverTarget(null);
-                            setDragOverMonthKey(null);
                           }}
                           onDragEnd={(e) => {
                             e.stopPropagation();

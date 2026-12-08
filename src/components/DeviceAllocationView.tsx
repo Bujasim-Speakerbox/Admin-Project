@@ -601,6 +601,164 @@ export const DeviceAllocationView: React.FC<DeviceAllocationViewProps> = ({
               </div>
             );
           })}
+          {(() => {
+            if (selectedAdminId !== 'all') return null;
+            const adminIdSet = new Set(admins.map((a) => a.id));
+            const unassignedDevices = filteredDevices.filter(
+              (d) => !d.adminId || !adminIdSet.has(d.adminId)
+            );
+            if (unassignedDevices.length === 0) return null;
+
+            return (
+              <div
+                id="device-admin-list-unassigned"
+                onDragOver={(e) => {
+                  if (!draggedDeviceId) return;
+                  e.preventDefault();
+                  e.dataTransfer.dropEffect = 'move';
+                  if (dragOverAdminId !== '__unassigned__') {
+                    setDragOverAdminId('__unassigned__');
+                  }
+                }}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  if (draggedDeviceId && onMoveDeviceToAdmin) {
+                    onMoveDeviceToAdmin(draggedDeviceId, '', 'Unassigned');
+                  }
+                  handleDeviceDragEnd();
+                }}
+                className={`w-[285px] sm:w-[305px] shrink-0 bg-zinc-100/80 rounded-2xl border flex flex-col max-h-[calc(100vh-220px)] shadow-xs overflow-hidden transition-all ${
+                  dragOverAdminId === '__unassigned__' && draggedDeviceId
+                    ? 'border-orange-500 ring-2 ring-orange-200 bg-orange-50/40'
+                    : 'border-zinc-200'
+                }`}
+              >
+                <div className="px-3 py-2.5 border-b border-zinc-200 flex items-center justify-between bg-white border-t-[3px] border-t-zinc-400">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <h4 className="text-xs font-black text-zinc-700 tracking-wider uppercase truncate">
+                      Unassigned
+                    </h4>
+                    <span className="px-2 py-0.5 text-[10px] font-bold text-zinc-700 bg-zinc-100 rounded-full shrink-0 tabular-nums">
+                      {unassignedDevices.length}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="p-2 overflow-y-auto space-y-2 flex-1 custom-scrollbar">
+                  {unassignedDevices.map((device) => {
+                    const isCopied = copiedSimId === device.id;
+                    const isDragging = draggedDeviceId === device.id;
+                    const isDragTarget =
+                      dragOverDeviceId === device.id && draggedDeviceId !== device.id;
+
+                    return (
+                      <div
+                        key={device.id}
+                        draggable={Boolean(onMoveDeviceToAdmin || onReorderDevices)}
+                        onDragStart={(e) => {
+                          e.stopPropagation();
+                          handleDeviceDragStart(e, device.id);
+                        }}
+                        onDragOver={(e) => {
+                          if (!draggedDeviceId) return;
+                          e.preventDefault();
+                          e.stopPropagation();
+                          e.dataTransfer.dropEffect = 'move';
+                          setDragOverDeviceId(device.id);
+                          setDragOverAdminId('__unassigned__');
+                        }}
+                        onDrop={(e) => {
+                          if (!draggedDeviceId) return;
+                          e.preventDefault();
+                          e.stopPropagation();
+                          if (draggedDeviceId !== device.id) {
+                            if (onMoveDeviceToAdmin) {
+                              onMoveDeviceToAdmin(draggedDeviceId, '', 'Unassigned', device.id);
+                            } else if (onReorderDevices) {
+                              onReorderDevices(draggedDeviceId, device.id);
+                            }
+                          }
+                          handleDeviceDragEnd();
+                        }}
+                        onDragEnd={(e) => {
+                          e.stopPropagation();
+                          handleDeviceDragEnd();
+                        }}
+                        className={`group bg-white border rounded-xl p-3 shadow-xs transition-all cursor-grab active:cursor-grabbing ${
+                          isDragging
+                            ? 'opacity-45 border-orange-400 scale-[0.98]'
+                            : isDragTarget
+                            ? 'border-orange-500 ring-2 ring-orange-200 bg-orange-50/40'
+                            : 'border-zinc-200 hover:border-orange-300'
+                        }`}
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <GripVertical className="w-3.5 h-3.5 text-zinc-300 group-hover:text-orange-400 shrink-0" />
+                            <div className="min-w-0">
+                              <h5 className="text-xs font-black text-black truncate">
+                                {device.deviceName}
+                              </h5>
+                              <p className="text-[10px] font-mono font-semibold text-zinc-600 truncate">
+                                {device.simNumber}
+                              </p>
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-0.5 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => handleCopySim(device.simNumber, device.id)}
+                              title="Copy SIM Number"
+                              className="p-1 text-zinc-400 hover:text-black rounded transition-colors cursor-pointer"
+                            >
+                              {isCopied ? (
+                                <Check className="w-3 h-3 text-emerald-600" />
+                              ) : (
+                                <Copy className="w-3 h-3" />
+                              )}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => onRequireAdminAuth(() => onEditDevice(device))}
+                              title="Edit Allocation"
+                              className="p-1 text-zinc-400 hover:text-orange-600 hover:bg-orange-50 rounded transition-colors cursor-pointer"
+                            >
+                              <Edit2 className="w-3 h-3" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => onRequireAdminAuth(() => onDeleteDevice(device.id))}
+                              title="Delete Allocation"
+                              className="p-1 text-zinc-400 hover:text-pink-600 hover:bg-pink-50 rounded transition-colors cursor-pointer"
+                            >
+                              <Trash2 className="w-3 h-3" />
+                            </button>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center justify-between gap-2 mt-2 pt-2 border-t border-zinc-100 text-[10px]">
+                          <span
+                            className={`px-1.5 py-0.5 rounded font-bold ${
+                              device.status === 'Active'
+                                ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                : device.status === 'Spare'
+                                ? 'bg-amber-50 text-amber-700 border border-amber-200'
+                                : 'bg-pink-50 text-pink-700 border border-pink-200'
+                            }`}
+                          >
+                            {device.status}
+                          </span>
+                          <span className="text-zinc-500 font-medium truncate">
+                            {device.carrier || device.deviceType || 'Device'}
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })()}
         </div>
       ) : viewMode === 'cards' ? (
         /* CARDS GRID VIEW */
