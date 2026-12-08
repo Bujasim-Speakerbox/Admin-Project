@@ -201,7 +201,7 @@ export function ChangePasswordModal({
             type="button"
             disabled={isSaving}
             onClick={handleClose}
-            className="text-zinc-500 hover:text-black p-1 rounded-lg hover:bg-zinc-200 transition-colors cursor-pointer disabled:opacity-50"
+            className="text-zinc-400 hover:text-black p-1 rounded-lg hover:bg-zinc-200 transition-colors cursor-pointer disabled:opacity-50"
           >
             <X className="w-5 h-5" />
           </button>
@@ -211,17 +211,17 @@ export function ChangePasswordModal({
         <form onSubmit={handleSubmit} className="p-6 space-y-4">
           {!isAdminLoggedIn ? (
             <div className="py-6 text-center space-y-3">
-              <div className="w-12 h-12 bg-pink-50 text-pink-600 rounded-full flex items-center justify-center mx-auto border border-pink-200">
+              <div className="w-12 h-12 bg-orange-50 text-orange-600 rounded-full flex items-center justify-center mx-auto border border-orange-200">
                 <ShieldCheck className="w-6 h-6" />
               </div>
               <h4 className="text-base font-bold text-black">Admin Login Required</h4>
-              <p className="text-xs text-zinc-600 max-w-xs mx-auto">
+              <p className="text-xs text-zinc-500 max-w-xs mx-auto">
                 Only a logged-in Admin can change the Admin, Client Movement, Device Allocation, or Team Details passcode.
               </p>
               <button
                 type="button"
                 onClick={handleClose}
-                className="px-4 py-2 text-xs font-bold text-white bg-zinc-900 hover:bg-black rounded-lg cursor-pointer"
+                className="px-4 py-2 text-xs font-bold text-white bg-gradient-to-r from-orange-500 to-orange-600 hover:from-orange-600 hover:to-orange-700 rounded-lg cursor-pointer"
               >
                 Close
               </button>
@@ -232,7 +232,7 @@ export function ChangePasswordModal({
                 <CheckCircle2 className="w-6 h-6" />
               </div>
               <h4 className="text-base font-bold text-black">{targetMeta.shortLabel} Passcode Updated!</h4>
-              <p className="text-xs text-zinc-600">
+              <p className="text-xs text-zinc-500">
                 {isSheetConnected
                   ? `Your new ${targetMeta.shortLabel} passcode has been saved to the Settings tab in Google Sheets.`
                   : `Your new ${targetMeta.shortLabel} passcode has been saved in this browser.`}
@@ -242,7 +242,7 @@ export function ChangePasswordModal({
             <>
               {/* Passcode Section Selector */}
               <div>
-                <label className="block text-xs font-bold text-black uppercase tracking-wider mb-1.5">
+                <label className="block text-xs font-bold text-zinc-700 uppercase tracking-wider mb-1.5">
                   Passcode Scope *
                 </label>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -257,8 +257,8 @@ export function ChangePasswordModal({
                         onClick={() => handleSelectTarget(targetKey)}
                         className={`px-3 py-2.5 rounded-xl border text-left transition-all cursor-pointer ${
                           isSelected
-                            ? 'bg-orange-50 border-orange-500 text-orange-800 shadow-2xs'
-                            : 'bg-zinc-50 border-zinc-200 text-zinc-700 hover:bg-zinc-100'
+                            ? 'bg-orange-50 border-orange-400 text-black shadow-2xs ring-1 ring-orange-200'
+                            : 'bg-zinc-50 border-zinc-200 text-zinc-600 hover:bg-zinc-100'
                         }`}
                       >
                         <span className="block text-xs font-bold">{meta.shortLabel}</span>
@@ -273,7 +273,7 @@ export function ChangePasswordModal({
 
               {/* Username Verification Field */}
               <div>
-                <label className="block text-xs font-bold text-black uppercase tracking-wider mb-1.5">
+                <label className="block text-xs font-bold text-zinc-700 uppercase tracking-wider mb-1.5">
                   Admin Username *
                 </label>
                 <div className="relative">
@@ -288,7 +288,7 @@ export function ChangePasswordModal({
                       setError('');
                     }}
                     placeholder={expectedUsername}
-                    className="w-full pl-9 pr-4 py-2.5 text-sm bg-white border border-zinc-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500 text-black placeholder-zinc-400 font-semibold"
+                    className="w-full pl-9 pr-4 py-2.5 text-sm bg-zinc-50 border border-zinc-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500 focus:bg-white text-black placeholder-zinc-400 font-semibold"
                   />
                   <UserCheck className="w-4 h-4 text-zinc-400 absolute left-3 top-3" />
                 </div>
@@ -296,7 +296,7 @@ export function ChangePasswordModal({
 
               {/* Old Password Field */}
               <div>
-                <label className="block text-xs font-bold text-black uppercase tracking-wider mb-1.5 flex items-center justify-between">
+                <label className="block text-xs font-bold text-zinc-700 uppercase tracking-wider mb-1.5 flex items-center justify-between">
                   <span>Current {targetMeta.shortLabel} Passcode *</span>
                   {currentTargetPasscode === targetMeta.preset && (
                     <span className="text-[10px] text-orange-600 font-bold">
@@ -315,7 +315,7 @@ export function ChangePasswordModal({
                       setError('');
                     }}
                     placeholder={`Enter old ${targetMeta.shortLabel} passcode...`}
-                    className="w-full pl-9 pr-9 py-2.5 text-sm bg-white border border-zinc-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500 text-black placeholder-zinc-400 font-semibold"
+                    className="w-full pl-9 pr-9 py-2.5 text-sm bg-zinc-50 border border-zinc-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500 focus:bg-white text-black placeholder-zinc-400 font-semibold"
                   />
                   <Lock className="w-4 h-4 text-zinc-400 absolute left-3 top-3" />
                   <button
@@ -330,7 +330,7 @@ export function ChangePasswordModal({
 
               {/* New Password Field */}
               <div>
-                <label className="block text-xs font-bold text-black uppercase tracking-wider mb-1.5">
+                <label className="block text-xs font-bold text-zinc-700 uppercase tracking-wider mb-1.5">
                   New {targetMeta.shortLabel} Passcode *
                 </label>
                 <div className="relative">
@@ -344,7 +344,7 @@ export function ChangePasswordModal({
                       setError('');
                     }}
                     placeholder="Enter at least 4 digits/characters..."
-                    className="w-full pl-9 pr-9 py-2.5 text-sm bg-white border border-zinc-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500 text-black placeholder-zinc-400 font-semibold"
+                    className="w-full pl-9 pr-9 py-2.5 text-sm bg-zinc-50 border border-zinc-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500 focus:bg-white text-black placeholder-zinc-400 font-semibold"
                   />
                   <KeyRound className="w-4 h-4 text-zinc-400 absolute left-3 top-3" />
                   <button
@@ -359,7 +359,7 @@ export function ChangePasswordModal({
 
               {/* Confirm New Password Field */}
               <div>
-                <label className="block text-xs font-bold text-black uppercase tracking-wider mb-1.5">
+                <label className="block text-xs font-bold text-zinc-700 uppercase tracking-wider mb-1.5">
                   Confirm New Passcode *
                 </label>
                 <div className="relative">
@@ -373,7 +373,7 @@ export function ChangePasswordModal({
                       setError('');
                     }}
                     placeholder="Re-enter new passcode..."
-                    className="w-full pl-9 pr-4 py-2.5 text-sm bg-white border border-zinc-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500 text-black placeholder-zinc-400 font-semibold"
+                    className="w-full pl-9 pr-4 py-2.5 text-sm bg-zinc-50 border border-zinc-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500 focus:bg-white text-black placeholder-zinc-400 font-semibold"
                   />
                   <KeyRound className="w-4 h-4 text-zinc-400 absolute left-3 top-3" />
                 </div>
@@ -388,7 +388,7 @@ export function ChangePasswordModal({
               )}
 
               {/* Action Buttons */}
-              <div className="pt-2 flex items-center justify-end space-x-2 border-t border-zinc-200">
+              <div className="pt-2 flex items-center justify-end space-x-2 border-t border-zinc-100">
                 <button
                   id="cancel-change-password-btn"
                   type="button"

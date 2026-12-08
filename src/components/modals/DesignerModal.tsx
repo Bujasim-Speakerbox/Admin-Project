@@ -78,7 +78,7 @@ export function DesignerModal({
           <button
             id="close-designer-modal-btn"
             onClick={onClose}
-            className="text-zinc-500 hover:text-black p-1 rounded-lg hover:bg-zinc-200 transition-colors cursor-pointer"
+            className="text-zinc-400 hover:text-black p-1 rounded-lg hover:bg-zinc-200 transition-colors cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -87,7 +87,7 @@ export function DesignerModal({
         {/* Body */}
         <form onSubmit={handleSubmit} className="p-6 space-y-4">
           <div>
-            <label className="block text-xs font-bold text-black uppercase tracking-wider mb-1">
+            <label className="block text-xs font-bold text-zinc-700 uppercase tracking-wider mb-1">
               Designer Name *
             </label>
             <div className="relative">
@@ -98,14 +98,14 @@ export function DesignerModal({
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="e.g. Rahul Sharma"
-                className="w-full pl-9 pr-3 py-2 text-sm bg-white border border-zinc-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500 text-black placeholder-zinc-400 font-semibold"
+                className="w-full pl-9 pr-3 py-2 text-sm bg-zinc-50 border border-zinc-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500 focus:bg-white text-black placeholder-zinc-400 font-semibold"
               />
               <User className="w-4 h-4 text-zinc-400 absolute left-3 top-2.5" />
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-black uppercase tracking-wider mb-1">
+            <label className="block text-xs font-bold text-zinc-700 uppercase tracking-wider mb-1">
               Role / Title
             </label>
             <div className="relative">
@@ -115,14 +115,14 @@ export function DesignerModal({
                 value={role}
                 onChange={(e) => setRole(e.target.value)}
                 placeholder="e.g. UI/UX Designer"
-                className="w-full pl-9 pr-3 py-2 text-sm bg-white border border-zinc-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500 text-black placeholder-zinc-400 font-medium"
+                className="w-full pl-9 pr-3 py-2 text-sm bg-zinc-50 border border-zinc-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500 focus:bg-white text-black placeholder-zinc-400 font-medium"
               />
               <Briefcase className="w-4 h-4 text-zinc-400 absolute left-3 top-2.5" />
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-black uppercase tracking-wider mb-1">
+            <label className="block text-xs font-bold text-zinc-700 uppercase tracking-wider mb-1">
               Email Address
             </label>
             <div className="relative">
@@ -132,7 +132,7 @@ export function DesignerModal({
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="rahul@design.com"
-                className="w-full pl-9 pr-3 py-2 text-sm bg-white border border-zinc-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500 text-black placeholder-zinc-400 font-medium"
+                className="w-full pl-9 pr-3 py-2 text-sm bg-zinc-50 border border-zinc-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500 focus:bg-white text-black placeholder-zinc-400 font-medium"
               />
               <Mail className="w-4 h-4 text-zinc-400 absolute left-3 top-2.5" />
             </div>
@@ -140,7 +140,7 @@ export function DesignerModal({
 
           {/* Add to Admin Section */}
           <div>
-            <label className="block text-xs font-bold text-black uppercase tracking-wider mb-2 flex items-center justify-between">
+            <label className="block text-xs font-bold text-zinc-700 uppercase tracking-wider mb-2 flex items-center justify-between">
               <span>Add To Admin(s)</span>
               <span className="text-[10px] text-zinc-500 font-normal">Select admin column(s)</span>
             </label>
@@ -159,8 +159,8 @@ export function DesignerModal({
                       onClick={() => toggleAdmin(admin.id)}
                       className={`flex items-center gap-2 p-2 rounded-lg border text-left text-xs transition-all cursor-pointer ${
                         isSelected
-                          ? 'bg-orange-50 border-orange-500 text-orange-950 font-bold'
-                          : 'bg-white border-zinc-200 text-zinc-700 hover:border-orange-300'
+                          ? 'bg-orange-50 border-orange-300 text-black font-bold'
+                          : 'bg-white border-zinc-200 text-zinc-600 hover:border-zinc-300'
                       }`}
                     >
                       <div
@@ -178,7 +178,7 @@ export function DesignerModal({
             </div>
           </div>
 
-          <div className="pt-4 flex items-center justify-end space-x-2 border-t border-zinc-200">
+          <div className="pt-4 flex items-center justify-end space-x-2 border-t border-zinc-100">
             <button
               id="cancel-designer-modal-btn"
               type="button"

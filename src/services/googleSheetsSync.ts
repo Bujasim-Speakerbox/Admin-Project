@@ -529,26 +529,100 @@ interface AppsScriptPostResponse {
   spreadsheetUrl?: string;
 }
 
-async function postToAppsScript(
+async function requestAppsScript<T extends { ok: boolean; error?: string }>(
   webAppUrl: string,
-  payload: Record<string, unknown>
-): Promise<AppsScriptPostResponse> {
-  const res = await fetch(webAppUrl.trim(), {
-    method: 'POST',
-    // Use text/plain so browsers skip CORS preflight (OPTIONS) which Apps Script does not support
-    headers: {
-      'Content-Type': 'text/plain;charset=utf-8',
-    },
-    body: JSON.stringify(payload),
-  });
+  method: 'GET' | 'POST',
+  payload?: Record<string, unknown>
+): Promise<T> {
+  const cleanUrl = webAppUrl.trim();
+  if (!isValidAppsScriptUrl(cleanUrl)) {
+    throw new Error(
+      'Invalid Apps Script Web App URL. It must start with https://script.google.com/macros/s/.../exec.'
+    );
+  }
 
-  const text = await res.text();
-  let parsed: AppsScriptPostResponse;
+  let shouldFallbackDirect = false;
+
   try {
-    parsed = JSON.parse(text) as AppsScriptPostResponse;
+    const proxyRes = await fetch('/api/sheets-proxy', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        url: cleanUrl,
+        method,
+        payload,
+      }),
+    });
+
+    if (proxyRes.status === 404) {
+      shouldFallbackDirect = true;
+    } else {
+      const proxyText = await proxyRes.text();
+      let parsedProxy: T;
+      try {
+        parsedProxy = JSON.parse(proxyText) as T;
+      } catch {
+        throw new Error(
+          'Invalid response from Google Sheets proxy. Please try again.'
+        );
+      }
+
+      if (!proxyRes.ok || !parsedProxy.ok) {
+        throw new Error(
+          parsedProxy.error ||
+            `Google Apps Script request failed (${proxyRes.status})`
+        );
+      }
+
+      return parsedProxy;
+    }
+  } catch (err) {
+    if (!shouldFallbackDirect) {
+      if (err instanceof TypeError) {
+        shouldFallbackDirect = true;
+      } else {
+        throw err;
+      }
+    }
+  }
+
+  // Fallback direct browser fetch when running without backend proxy
+  const separator = cleanUrl.includes('?') ? '&' : '?';
+  const targetUrl =
+    method === 'GET' ? `${cleanUrl}${separator}_ts=${Date.now()}` : cleanUrl;
+
+  let res: Response;
+  try {
+    res = await fetch(targetUrl, {
+      method,
+      redirect: 'follow',
+      credentials: 'omit',
+      ...(method === 'POST'
+        ? {
+            headers: {
+              'Content-Type': 'text/plain;charset=utf-8',
+            },
+            body: JSON.stringify(payload ?? {}),
+          }
+        : {}),
+    });
   } catch {
     throw new Error(
-      'Invalid response from Google Apps Script. Make sure "Who has access" is set to "Anyone" and you updated doPost(e).'
+      'Unable to reach the Google Sheet Web App URL. Verify your internet connection and confirm the Apps Script Web App is deployed with "Execute as: Me" and "Who has access: Anyone".'
+    );
+  }
+
+  const text = await res.text();
+  let parsed: T;
+  try {
+    parsed = JSON.parse(text) as T;
+  } catch {
+    throw new Error(
+      method === 'POST'
+        ? 'Invalid response from Google Apps Script. Make sure "Who has access" is set to "Anyone" and you updated doPost(e).'
+        : 'Could not read JSON from that URL. Verify you deployed as Web app with "Who has access: Anyone" and added doGet(e).'
     );
   }
 
@@ -559,30 +633,19 @@ async function postToAppsScript(
   return parsed;
 }
 
+async function postToAppsScript(
+  webAppUrl: string,
+  payload: Record<string, unknown>
+): Promise<AppsScriptPostResponse> {
+  return requestAppsScript<AppsScriptPostResponse>(webAppUrl, 'POST', payload);
+}
+
 // --- Load all data from Apps Script Web App URL (No Google Login required) ---
 export async function loadWorkspaceFromWebApp(webAppUrl: string): Promise<{
   metadata: WebAppMetadata;
   data: Partial<WorkspaceSheetData>;
 }> {
-  const cleanUrl = webAppUrl.trim();
-  const separator = cleanUrl.includes('?') ? '&' : '?';
-  const res = await fetch(`${cleanUrl}${separator}_ts=${Date.now()}`, {
-    method: 'GET',
-  });
-
-  const text = await res.text();
-  let json: AppsScriptGetResponse;
-  try {
-    json = JSON.parse(text) as AppsScriptGetResponse;
-  } catch {
-    throw new Error(
-      'Could not read JSON from that URL. Verify you deployed as Web app with "Who has access: Anyone" and added doGet(e).'
-    );
-  }
-
-  if (!res.ok || !json.ok) {
-    throw new Error(json.error || `Failed to load sheet (${res.status})`);
-  }
+  const json = await requestAppsScript<AppsScriptGetResponse>(webAppUrl, 'GET');
 
   const tables = json.tables || {};
   const missingTabs = json.missingTabs || [];

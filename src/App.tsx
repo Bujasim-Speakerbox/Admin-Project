@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
   SHEET_TABS,
+  isValidAppsScriptUrl,
   loadWorkspaceFromWebApp,
   writeAdminsToSheet,
   writeProjectsToSheet,
@@ -44,13 +45,16 @@ import {
 } from './components/modals/GoogleSheetsModal';
 import { SectionLockScreen } from './components/SectionLockScreen';
 import { AdminDesignerAllotment } from './components/AdminDesignerAllotment';
-import { ActiveTab, Admin, Project, ProjectScope, ProjectStatus, Designer, ProjectType, ClientMovement, ClientMovementType, DeviceAllocation, TeamMember } from './types';
+import { ActiveTab, Admin, BillingCycle, Project, ProjectScope, ProjectStatus, Designer, ProjectType, ClientMovement, ClientMovementType, DeviceAllocation, TeamMember } from './types';
 import { INITIAL_ADMINS, INITIAL_PROJECTS, INITIAL_DESIGNERS, INITIAL_CLIENT_MOVEMENTS, INITIAL_DEVICES, INITIAL_TEAM_MEMBERS } from './data/initialData';
 import {
   reorderByIds,
   moveProjectCard,
+  moveProjectToCycle,
   moveDesignerCard,
   moveClientMovementCard,
+  moveDeviceToAdmin,
+  moveTeamMemberToDesignation,
 } from './utils/reorder';
 import { FolderKanban, UserPlus, Columns, Rows, FileSpreadsheet, AlertCircle, X, Code2 } from 'lucide-react';
 
@@ -182,8 +186,12 @@ export default function App() {
   const [sheetError, setSheetError] = useState<string | null>(null);
 
   const handleSheetApiError = useCallback((err: unknown, contextLabel: string) => {
-    console.error(`Google Sheets ${contextLabel} error:`, err);
-    const msg = err instanceof Error ? err.message : String(err);
+    const rawMsg = err instanceof Error ? err.message : String(err);
+    const msg =
+      rawMsg === 'Failed to fetch'
+        ? 'Could not reach the Google Apps Script Web App URL. Verify your internet connection and confirm the deployment has "Who has access: Anyone".'
+        : rawMsg;
+    console.warn(`Google Sheets ${contextLabel} notice:`, msg);
     setSheetError(`Google Sheets error (${contextLabel}): ${msg}`);
   }, []);
 
@@ -405,9 +413,12 @@ export default function App() {
     [handleSheetApiError]
   );
 
-  // Auto-load saved Google Sheet Web App URL on startup
+  // Auto-load saved Google Sheet Web App URL once on startup
+  const didAutoLoadSheetRef = useRef(false);
   useEffect(() => {
-    if (webAppUrl) {
+    if (didAutoLoadSheetRef.current) return;
+    didAutoLoadSheetRef.current = true;
+    if (webAppUrl && isValidAppsScriptUrl(webAppUrl)) {
       refreshFromGoogleSheet(webAppUrl, false).catch(() => {
         // Error surfaced in sheetError banner
       });
@@ -789,6 +800,29 @@ export default function App() {
     });
   };
 
+  const handleMoveProjectToCycle = (
+    sourceProjectId: string,
+    targetCycle: BillingCycle,
+    targetProjectId?: string
+  ) => {
+    requireAdminAuth(() => {
+      const nextProjects = moveProjectToCycle(
+        projects,
+        sourceProjectId,
+        targetCycle,
+        targetProjectId
+      );
+      if (nextProjects === projects) return;
+      setProjects(nextProjects);
+      if (isSheetWriteReady) {
+        runSheetWrite(
+          writeProjectsToSheet(webAppUrl, nextProjects),
+          'moving project cycle'
+        );
+      }
+    });
+  };
+
   // --- CRUD Operations for Designers ---
   const handleOpenAddDesigner = (adminId?: string) => {
     requireAdminAuth(() => {
@@ -1071,6 +1105,49 @@ export default function App() {
     }
   };
 
+  const handleReorderAdminsFromDevices = (
+    sourceAdminId: string,
+    targetAdminId: string
+  ) => {
+    if (!unlockedSections.devices) {
+      setActiveTab('devices');
+      return;
+    }
+    const nextAdmins = reorderByIds<Admin>(admins, sourceAdminId, targetAdminId);
+    if (nextAdmins === admins) return;
+    setAdmins(nextAdmins);
+    if (isSheetWriteReady) {
+      runSheetWrite(writeAdminsToSheet(webAppUrl, nextAdmins), 'reordering admins');
+    }
+  };
+
+  const handleMoveDeviceToAdmin = (
+    sourceId: string,
+    targetAdminId: string,
+    targetAdminName?: string,
+    targetId?: string
+  ) => {
+    if (!unlockedSections.devices) {
+      setActiveTab('devices');
+      return;
+    }
+    const nextDevices = moveDeviceToAdmin(
+      devices,
+      sourceId,
+      targetAdminId,
+      targetAdminName,
+      targetId
+    );
+    if (nextDevices === devices) return;
+    setDevices(nextDevices);
+    if (isSheetWriteReady) {
+      runSheetWrite(
+        writeDevicesToSheet(webAppUrl, nextDevices),
+        'moving device allocation'
+      );
+    }
+  };
+
   // --- CRUD Operations for Team Details (Protected by Team Details Passcode) ---
   const handleOpenAddTeamMember = () => {
     if (!unlockedSections.team) {
@@ -1159,6 +1236,31 @@ export default function App() {
     }
   };
 
+  const handleMoveTeamMemberDesignation = (
+    sourceId: string,
+    targetDesignation: string,
+    targetId?: string
+  ) => {
+    if (!unlockedSections.team) {
+      setActiveTab('team');
+      return;
+    }
+    const nextMembers = moveTeamMemberToDesignation(
+      teamMembers,
+      sourceId,
+      targetDesignation,
+      targetId
+    );
+    if (nextMembers === teamMembers) return;
+    setTeamMembers(nextMembers);
+    if (isSheetWriteReady) {
+      runSheetWrite(
+        writeTeamMembersToSheet(webAppUrl, nextMembers),
+        'moving team member designation'
+      );
+    }
+  };
+
   // Clear all data in every section (and connected Google Sheet while keeping Settings)
   const handleClearAllData = () => {
     requireAdminAuth(() => {
@@ -1211,7 +1313,7 @@ export default function App() {
   });
 
   return (
-    <div className="min-h-screen bg-white text-zinc-950 font-sans antialiased selection:bg-orange-500 selection:text-white">
+    <div className="min-h-screen bg-zinc-50 text-zinc-900 font-sans antialiased selection:bg-orange-200 selection:text-black">
       {/* Header / Navbar */}
       <Navbar
         activeTab={activeTab}
@@ -1243,31 +1345,53 @@ export default function App() {
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
         {/* Google Sheets Sync / Error Banners */}
         {sheetError && (
-          <div className="mb-4 p-3 rounded-xl bg-pink-50 border border-pink-200 flex items-center justify-between gap-3 text-xs text-pink-800">
-            <div className="flex items-center gap-2">
+          <div className="mb-4 p-3 rounded-xl bg-pink-50 border border-pink-200 flex flex-wrap items-center justify-between gap-3 text-xs text-pink-800">
+            <div className="flex items-center gap-2 min-w-0 flex-1">
               <AlertCircle className="w-4 h-4 text-pink-600 shrink-0" />
-              <span className="font-semibold">{sheetError}</span>
+              <span className="font-semibold break-words">{sheetError}</span>
             </div>
-            <button
-              onClick={() => setSheetError(null)}
-              className="text-pink-600 hover:text-pink-900 p-1 cursor-pointer"
-            >
-              <X className="w-4 h-4" />
-            </button>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => setIsSheetsModalOpen(true)}
+                className="px-2.5 py-1 text-[11px] font-bold bg-white hover:bg-pink-100 text-pink-800 border border-pink-300 rounded-lg transition-colors cursor-pointer"
+              >
+                Sheet Settings
+              </button>
+              {webAppUrl && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    handleDisconnectSheet();
+                    setSheetError(null);
+                  }}
+                  className="px-2.5 py-1 text-[11px] font-bold bg-white hover:bg-pink-100 text-pink-800 border border-pink-300 rounded-lg transition-colors cursor-pointer"
+                >
+                  Disconnect
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setSheetError(null)}
+                className="text-pink-600 hover:text-pink-800 p-1 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
           </div>
         )}
 
         {!webAppUrl && (
-          <div className="mb-5 p-3.5 rounded-2xl bg-emerald-50/80 border border-emerald-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="mb-5 p-3.5 rounded-2xl bg-white border border-zinc-200 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-start sm:items-center gap-3">
-              <div className="w-9 h-9 rounded-xl bg-white border border-emerald-200 flex items-center justify-center text-emerald-700 shrink-0 shadow-xs">
-                <FileSpreadsheet className="w-4 h-4" />
+              <div className="w-9 h-9 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-700 shrink-0">
+                <FileSpreadsheet className="w-4 h-4 text-emerald-600" />
               </div>
               <div>
                 <p className="text-xs font-black text-black">
                   Connect Your Google Sheet (No Google Login Required)
                 </p>
-                <p className="text-[11px] font-medium text-zinc-700">
+                <p className="text-[11px] font-medium text-zinc-600">
                   Deploy your Google Sheet&apos;s Apps Script as a Web App and paste its URL so edits &amp; your preset passcode sync live across all devices.
                 </p>
               </div>
@@ -1285,15 +1409,15 @@ export default function App() {
         )}
 
         {webAppUrl && sheetStatus === 'needs_setup' && (
-          <div className="mb-5 p-3.5 rounded-2xl bg-amber-50 border border-amber-300 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="mb-5 p-3.5 rounded-2xl bg-amber-50 border border-amber-300 text-amber-900 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-start sm:items-center gap-3">
               <AlertCircle className="w-5 h-5 text-amber-600 shrink-0" />
               <div>
-                <p className="text-xs font-black text-black">
+                <p className="text-xs font-black text-amber-950">
                   Google Sheet &quot;{spreadsheetTitle || 'Connected Sheet'}&quot; Is Missing Tables
                 </p>
-                <p className="text-[11px] font-medium text-zinc-700">
-                  Missing tabs: <span className="font-mono font-bold">{missingTabs.join(', ')}</span>. Click to initialize empty sheet tables.
+                <p className="text-[11px] font-medium text-amber-800">
+                  Missing tabs: <span className="font-mono font-bold text-amber-950">{missingTabs.join(', ')}</span>. Click to initialize empty sheet tables.
                 </p>
               </div>
             </div>
@@ -1318,20 +1442,20 @@ export default function App() {
             <div className="flex items-center justify-between flex-wrap gap-4">
               <div>
                 <h2 className="text-xl font-black text-black">Admins Column Board</h2>
-                <p className="text-xs font-medium text-zinc-600 mt-0.5">
+                <p className="text-xs font-medium text-zinc-500 mt-0.5">
                   Social media and Branding / One-time projects structured per admin column.
                 </p>
               </div>
 
               <div className="flex items-center gap-3">
                 {/* View Switcher Toggle */}
-                <div className="flex items-center bg-zinc-100 border border-zinc-200 p-1 rounded-xl shadow-2xs">
+                <div className="flex items-center bg-white border border-zinc-200 p-1 rounded-xl shadow-2xs">
                   <button
                     id="switch-view-kanban-btn"
                     onClick={() => setAdminViewMode('kanban')}
                     className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                       adminViewMode === 'kanban'
-                        ? 'bg-orange-600 text-white shadow-xs'
+                        ? 'bg-black text-white shadow-xs'
                         : 'text-zinc-600 hover:text-black'
                     }`}
                   >
@@ -1343,7 +1467,7 @@ export default function App() {
                     onClick={() => setAdminViewMode('stack')}
                     className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                       adminViewMode === 'stack'
-                        ? 'bg-orange-600 text-white shadow-xs'
+                        ? 'bg-black text-white shadow-xs'
                         : 'text-zinc-600 hover:text-black'
                     }`}
                   >
@@ -1365,10 +1489,10 @@ export default function App() {
 
             {filteredAdmins.length === 0 ? (
               admins.length === 0 ? (
-                <div className="bg-zinc-50 rounded-2xl border border-dashed border-zinc-300 p-12 text-center">
-                  <FolderKanban className="w-10 h-10 text-orange-400 mx-auto mb-3" />
-                  <h3 className="text-base font-bold text-zinc-900 mb-1">No Admins Added Yet</h3>
-                  <p className="text-sm text-zinc-600 max-w-sm mx-auto mb-5">
+                <div className="bg-white rounded-2xl border border-dashed border-zinc-300 p-12 text-center shadow-xs">
+                  <FolderKanban className="w-10 h-10 text-zinc-400 mx-auto mb-3" />
+                  <h3 className="text-base font-bold text-black mb-1">No Admins Added Yet</h3>
+                  <p className="text-sm text-zinc-500 max-w-sm mx-auto mb-5">
                     Create your first Admin column to start adding Social Media and Branding projects.
                   </p>
                   <button
@@ -1381,15 +1505,15 @@ export default function App() {
                   </button>
                 </div>
               ) : (
-                <div className="bg-zinc-50 rounded-2xl border border-zinc-200 p-12 text-center">
+                <div className="bg-white rounded-2xl border border-zinc-200 p-12 text-center shadow-xs">
                   <FolderKanban className="w-10 h-10 text-zinc-400 mx-auto mb-3" />
-                  <h3 className="text-base font-bold text-zinc-900 mb-1">No Admins Found</h3>
-                  <p className="text-sm text-zinc-600 max-w-sm mx-auto mb-4">
+                  <h3 className="text-base font-bold text-black mb-1">No Admins Found</h3>
+                  <p className="text-sm text-zinc-500 max-w-sm mx-auto mb-4">
                     No admins match your search term &quot;{searchQuery}&quot;.
                   </p>
                   <button
                     onClick={() => setSearchQuery('')}
-                    className="px-4 py-2 text-xs font-bold text-orange-700 bg-orange-50 hover:bg-orange-100 border border-orange-200 rounded-xl transition-colors cursor-pointer"
+                    className="px-4 py-2 text-xs font-bold text-zinc-700 bg-zinc-100 hover:bg-zinc-200 border border-zinc-300 rounded-xl transition-colors cursor-pointer"
                   >
                     Clear Search
                   </button>
@@ -1407,7 +1531,7 @@ export default function App() {
                           {projects.filter((p) => p.projectType !== 'branding').length} Projects
                         </span>
                       </div>
-                      <p className="text-xs font-medium text-zinc-600 mt-0.5">
+                      <p className="text-xs font-medium text-zinc-500 mt-0.5">
                         Active social media retainer client accounts per admin.
                       </p>
                     </div>
@@ -1463,7 +1587,7 @@ export default function App() {
                           {projects.filter((p) => p.projectType === 'branding').length} Projects
                         </span>
                       </div>
-                      <p className="text-xs font-medium text-zinc-600 mt-0.5">
+                      <p className="text-xs font-medium text-zinc-500 mt-0.5">
                         Brand identity, logo design, packaging, and one-time deliverables per admin.
                       </p>
                     </div>
@@ -1535,6 +1659,7 @@ export default function App() {
             onDeleteProject={handleDeleteProject}
             onQuickStatusChange={handleQuickStatusChange}
             onReorderProjects={handleReorderProjects}
+            onMoveProjectToCycle={handleMoveProjectToCycle}
           />
         )}
 
@@ -1550,6 +1675,8 @@ export default function App() {
             onRequireAdminAuth={requireAdminAuth}
             onUpdateProjectScopeCount={handleUpdateProjectScopeCount}
             onReorderProjects={handleReorderProjects}
+            onReorderAdmins={handleReorderAdmins}
+            onMoveProjectCard={handleMoveProjectCard}
           />
         )}
 
@@ -1624,6 +1751,8 @@ export default function App() {
                 setUnlockedSections((prev) => ({ ...prev, devices: false }))
               }
               onReorderDevices={handleReorderDevices}
+              onReorderAdmins={handleReorderAdminsFromDevices}
+              onMoveDeviceToAdmin={handleMoveDeviceToAdmin}
             />
           )
         )}
@@ -1660,6 +1789,7 @@ export default function App() {
                 setUnlockedSections((prev) => ({ ...prev, team: false }))
               }
               onReorderTeamMembers={handleReorderTeamMembers}
+              onMoveMemberToDesignation={handleMoveTeamMemberDesignation}
             />
           )
         )}

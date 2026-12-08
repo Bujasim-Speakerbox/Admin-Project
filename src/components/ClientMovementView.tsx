@@ -16,9 +16,12 @@ import {
   ChevronRight,
   Lock,
   GripVertical,
+  Columns,
+  CalendarRange,
 } from 'lucide-react';
 import { Admin, Project, ClientMovement, ClientMovementType } from '../types';
 import { ClientMovementChart } from './ClientMovementChart';
+import { reorderStringList } from '../utils/reorder';
 
 interface ClientMovementViewProps {
   movements: ClientMovement[];
@@ -38,6 +41,9 @@ interface ClientMovementViewProps {
   ) => void;
 }
 
+const MONTH_ORDER_STORAGE_KEY = 'admin_portal_client_month_order_v1';
+const SUBSECTION_ORDER_STORAGE_KEY = 'admin_portal_client_subsection_order_v1';
+
 export const ClientMovementView: React.FC<ClientMovementViewProps> = ({
   movements,
   admins,
@@ -56,6 +62,48 @@ export const ClientMovementView: React.FC<ClientMovementViewProps> = ({
   // Additional search and admin filters
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedAdminId, setSelectedAdminId] = useState('all');
+  const [viewMode, setViewMode] = useState<'months' | 'lists'>('months');
+  const [customMonthOrder, setCustomMonthOrder] = useState<string[]>(() => {
+    try {
+      const saved = localStorage.getItem(MONTH_ORDER_STORAGE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) return parsed;
+      }
+    } catch {
+      // Ignore storage error
+    }
+    return [];
+  });
+  const [subOrder, setSubOrder] = useState<ClientMovementType[]>(() => {
+    try {
+      const saved = localStorage.getItem(SUBSECTION_ORDER_STORAGE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (
+          Array.isArray(parsed) &&
+          parsed.length === 2 &&
+          parsed.includes('onboarded') &&
+          parsed.includes('exit')
+        ) {
+          return parsed;
+        }
+      }
+    } catch {
+      // Ignore storage error
+    }
+    return ['onboarded', 'exit'];
+  });
+  const [draggedMonthKey, setDraggedMonthKey] = useState<string | null>(null);
+  const [dragOverMonthKey, setDragOverMonthKey] = useState<string | null>(null);
+  const [draggedSubSection, setDraggedSubSection] = useState<{
+    month: string;
+    clientType: ClientMovementType;
+  } | null>(null);
+  const [dragOverSubSection, setDragOverSubSection] = useState<{
+    month: string;
+    clientType: ClientMovementType;
+  } | null>(null);
   const [draggedMovement, setDraggedMovement] = useState<{
     id: string;
     clientType: ClientMovementType;
@@ -159,7 +207,7 @@ export const ClientMovementView: React.FC<ClientMovementViewProps> = ({
     return movements.filter((m) => m.adminId === selectedAdminId);
   }, [movements, selectedAdminId]);
 
-  // Group filtered movements by month, preserving custom/dragged order inside each month
+  // Group filtered movements by month, honoring customMonthOrder if set
   const groupedByMonth = useMemo(() => {
     const groups: { [month: string]: ClientMovement[] } = {};
     filteredMovements.forEach((m) => {
@@ -168,13 +216,43 @@ export const ClientMovementView: React.FC<ClientMovementViewProps> = ({
       groups[key].push(m);
     });
 
-    // Return keys sorted descending
-    const sortedKeys = Object.keys(groups).sort().reverse();
-    return sortedKeys.map((key) => ({
+    const defaultSortedKeys = Object.keys(groups).sort().reverse();
+    const orderSet = new Set(customMonthOrder);
+    const orderedKeys = [
+      ...customMonthOrder.filter((k) => k in groups),
+      ...defaultSortedKeys.filter((k) => !orderSet.has(k)),
+    ];
+
+    return orderedKeys.map((key) => ({
       month: key,
       items: groups[key],
     }));
-  }, [filteredMovements]);
+  }, [filteredMovements, customMonthOrder]);
+
+  const handleReorderMonths = (sourceMonth: string, targetMonth: string) => {
+    const currentKeys = groupedByMonth.map((g) => g.month);
+    const nextOrder = reorderStringList(currentKeys, sourceMonth, targetMonth);
+    setCustomMonthOrder(nextOrder);
+    try {
+      localStorage.setItem(MONTH_ORDER_STORAGE_KEY, JSON.stringify(nextOrder));
+    } catch {
+      // Ignore storage error
+    }
+  };
+
+  const handleSwapSubSections = (
+    sourceType: ClientMovementType,
+    targetType: ClientMovementType
+  ) => {
+    if (sourceType === targetType) return;
+    const nextOrder = reorderStringList(subOrder, sourceType, targetType) as ClientMovementType[];
+    setSubOrder(nextOrder);
+    try {
+      localStorage.setItem(SUBSECTION_ORDER_STORAGE_KEY, JSON.stringify(nextOrder));
+    } catch {
+      // Ignore storage error
+    }
+  };
 
   // Handle month stepping with < >
   const handlePrevMonth = () => {
@@ -239,13 +317,13 @@ export const ClientMovementView: React.FC<ClientMovementViewProps> = ({
                 className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg transition-all cursor-pointer ${
                   selectedType === 'onboarded'
                     ? 'bg-emerald-600 text-white shadow-xs'
-                    : 'text-zinc-600 hover:text-emerald-700'
+                    : 'text-zinc-600 hover:text-black'
                 }`}
               >
                 <UserCheck className="w-3.5 h-3.5" />
                 <span>Onboarded</span>
                 <span className={`ml-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
-                  selectedType === 'onboarded' ? 'bg-emerald-700 text-white' : 'bg-emerald-100 text-emerald-800'
+                  selectedType === 'onboarded' ? 'bg-white/20 text-white' : 'bg-emerald-50 text-emerald-700'
                 }`}>
                   {stats.totalOnboarded}
                 </span>
@@ -256,13 +334,13 @@ export const ClientMovementView: React.FC<ClientMovementViewProps> = ({
                 className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg transition-all cursor-pointer ${
                   selectedType === 'exit'
                     ? 'bg-pink-600 text-white shadow-xs'
-                    : 'text-zinc-600 hover:text-pink-700'
+                    : 'text-zinc-600 hover:text-black'
                 }`}
               >
                 <UserMinus className="w-3.5 h-3.5" />
                 <span>Exit Clients</span>
                 <span className={`ml-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
-                  selectedType === 'exit' ? 'bg-pink-700 text-white' : 'bg-pink-100 text-pink-800'
+                  selectedType === 'exit' ? 'bg-white/20 text-white' : 'bg-pink-50 text-pink-700'
                 }`}>
                   {stats.totalExit}
                 </span>
@@ -275,13 +353,13 @@ export const ClientMovementView: React.FC<ClientMovementViewProps> = ({
                 id="prev-month-btn"
                 onClick={handlePrevMonth}
                 title="Previous Month"
-                className="p-1.5 text-zinc-600 hover:text-black hover:bg-white rounded-lg transition-colors cursor-pointer"
+                className="p-1.5 text-zinc-500 hover:text-black hover:bg-white rounded-lg transition-colors cursor-pointer"
               >
                 <ChevronLeft className="w-4 h-4" />
               </button>
 
               <div className="flex items-center gap-1.5 px-2">
-                <Calendar className="w-3.5 h-3.5 text-orange-600 shrink-0" />
+                <Calendar className="w-3.5 h-3.5 text-orange-500 shrink-0" />
                 <select
                   id="top-right-month-select"
                   value={selectedMonth}
@@ -303,7 +381,7 @@ export const ClientMovementView: React.FC<ClientMovementViewProps> = ({
                 id="next-month-btn"
                 onClick={handleNextMonth}
                 title="Next Month"
-                className="p-1.5 text-zinc-600 hover:text-black hover:bg-white rounded-lg transition-colors cursor-pointer"
+                className="p-1.5 text-zinc-500 hover:text-black hover:bg-white rounded-lg transition-colors cursor-pointer"
               >
                 <ChevronRight className="w-4 h-4" />
               </button>
@@ -342,7 +420,7 @@ export const ClientMovementView: React.FC<ClientMovementViewProps> = ({
         </div>
 
         {/* Selected Month Banner & Quick Metrics */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-5 pt-5 border-t border-zinc-200">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-5 pt-5 border-t border-zinc-100">
           <div className="bg-zinc-50 border border-zinc-200 rounded-xl p-3">
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-bold text-zinc-500 uppercase tracking-wider">Viewing Period</span>
@@ -353,40 +431,40 @@ export const ClientMovementView: React.FC<ClientMovementViewProps> = ({
             </p>
           </div>
 
-          <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-3">
+          <div className="bg-emerald-50/70 border border-emerald-200 rounded-xl p-3">
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-bold text-emerald-800 uppercase tracking-wider">Total Onboarded</span>
+              <span className="text-[11px] font-bold text-emerald-700 uppercase tracking-wider">Total Onboarded</span>
               <ArrowUpRight className="w-3.5 h-3.5 text-emerald-600" />
             </div>
             <div className="flex items-baseline gap-2 mt-1">
               <span className="text-xl font-black text-emerald-700 tabular-nums">{stats.totalOnboarded}</span>
-              <span className="text-[11px] text-emerald-800 font-semibold">
+              <span className="text-[11px] text-emerald-600 font-semibold">
                 new clients
               </span>
             </div>
           </div>
 
-          <div className="bg-pink-50 border border-pink-200 rounded-xl p-3">
+          <div className="bg-pink-50/70 border border-pink-200 rounded-xl p-3">
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-bold text-pink-800 uppercase tracking-wider">Total Exited</span>
+              <span className="text-[11px] font-bold text-pink-700 uppercase tracking-wider">Total Exited</span>
               <ArrowDownRight className="w-3.5 h-3.5 text-pink-600" />
             </div>
             <div className="flex items-baseline gap-2 mt-1">
               <span className="text-xl font-black text-pink-700 tabular-nums">{stats.totalExit}</span>
-              <span className="text-[11px] text-pink-800 font-semibold">completed / churn</span>
+              <span className="text-[11px] text-pink-600 font-semibold">completed / churn</span>
             </div>
           </div>
 
           <div className="bg-zinc-50 border border-zinc-200 rounded-xl p-3">
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-bold text-zinc-500 uppercase tracking-wider">Net Client Delta</span>
-              <TrendingUp className="w-3.5 h-3.5 text-orange-500" />
+              <TrendingUp className="w-3.5 h-3.5 text-zinc-500" />
             </div>
             <p className={`text-xl font-black mt-1 tabular-nums ${
               stats.netMovement > 0
-                ? 'text-emerald-700'
+                ? 'text-emerald-600'
                 : stats.netMovement < 0
-                ? 'text-pink-700'
+                ? 'text-pink-600'
                 : 'text-black'
             }`}>
               {stats.netMovement > 0 ? `+${stats.netMovement}` : stats.netMovement}
@@ -434,30 +512,63 @@ export const ClientMovementView: React.FC<ClientMovementViewProps> = ({
           )}
         </div>
 
-        {/* Filter by Admin */}
-        <div className="flex items-center gap-2">
-          <Filter className="w-4 h-4 text-zinc-500" />
-          <select
-            id="client-admin-filter"
-            value={selectedAdminId}
-            onChange={(e) => setSelectedAdminId(e.target.value)}
-            className="text-xs bg-white border border-zinc-300 rounded-xl px-3 py-2 text-black font-semibold focus:outline-none focus:ring-2 focus:ring-orange-500 shadow-2xs cursor-pointer"
-          >
-            <option value="all">All Admins</option>
-            {admins.map((admin) => (
-              <option key={admin.id} value={admin.id}>
-                {admin.name}
-              </option>
-            ))}
-          </select>
+        {/* Filter by Admin & View Toggle */}
+        <div className="flex items-center gap-2.5 flex-wrap">
+          <div className="flex items-center gap-2">
+            <Filter className="w-4 h-4 text-zinc-400" />
+            <select
+              id="client-admin-filter"
+              value={selectedAdminId}
+              onChange={(e) => setSelectedAdminId(e.target.value)}
+              className="text-xs bg-white border border-zinc-300 rounded-xl px-3 py-2 text-black font-semibold focus:outline-none focus:ring-2 focus:ring-orange-500 shadow-2xs cursor-pointer"
+            >
+              <option value="all">All Admins</option>
+              {admins.map((admin) => (
+                <option key={admin.id} value={admin.id}>
+                  {admin.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="flex items-center bg-zinc-100 border border-zinc-200 rounded-xl p-1 shadow-2xs">
+            <button
+              id="clients-view-months-btn"
+              type="button"
+              onClick={() => setViewMode('months')}
+              title="Month Sections View (Drag Onboarding & Exit Lists Left & Right)"
+              className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                viewMode === 'months'
+                  ? 'bg-white text-orange-600 shadow-xs'
+                  : 'text-zinc-500 hover:text-black'
+              }`}
+            >
+              <CalendarRange className="w-3.5 h-3.5" />
+              <span>Months</span>
+            </button>
+            <button
+              id="clients-view-lists-btn"
+              type="button"
+              onClick={() => setViewMode('lists')}
+              title="Horizontal Lists View (Drag Month Lists Left & Right)"
+              className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                viewMode === 'lists'
+                  ? 'bg-white text-orange-600 shadow-xs'
+                  : 'text-zinc-500 hover:text-black'
+              }`}
+            >
+              <Columns className="w-3.5 h-3.5" />
+              <span>Lists</span>
+            </button>
+          </div>
         </div>
       </div>
 
       {/* Main Content: Month-wise Client Cards */}
       {groupedByMonth.length === 0 ? (
         <div className="bg-white border border-zinc-200 rounded-2xl p-12 text-center shadow-xs">
-          <div className="w-12 h-12 rounded-2xl bg-orange-50 text-orange-600 flex items-center justify-center mx-auto mb-3">
-            <Calendar className="w-6 h-6" />
+          <div className="w-12 h-12 rounded-2xl bg-zinc-100 text-zinc-500 flex items-center justify-center mx-auto mb-3">
+            <Calendar className="w-6 h-6 text-zinc-400" />
           </div>
           <h3 className="text-base font-bold text-black">No client movements found</h3>
           <p className="text-xs text-zinc-500 max-w-sm mx-auto mt-1">
@@ -481,21 +592,105 @@ export const ClientMovementView: React.FC<ClientMovementViewProps> = ({
           </button>
         </div>
       ) : (
-        <div className="space-y-5">
-          {groupedByMonth.map((group) => {
+        <div
+          className={
+            viewMode === 'lists'
+              ? 'flex items-start gap-4 overflow-x-auto pb-4 scrollbar-thin'
+              : 'space-y-5'
+          }
+        >
+          {groupedByMonth.map((group, groupIdx) => {
             const monthOnboarded = group.items.filter((m) => m.clientType === 'onboarded');
             const monthExit = group.items.filter((m) => m.clientType === 'exit');
+            const isDraggingMonth = draggedMonthKey === group.month;
+            const draggedMonthIdx = draggedMonthKey
+              ? groupedByMonth.findIndex((g) => g.month === draggedMonthKey)
+              : -1;
+            const monthDropSide =
+              draggedMonthKey &&
+              dragOverMonthKey === group.month &&
+              draggedMonthKey !== group.month &&
+              draggedMonthIdx !== -1
+                ? groupIdx < draggedMonthIdx
+                  ? 'left'
+                  : 'right'
+                : null;
 
             return (
-              <div 
-                key={group.month} 
+              <div
+                key={group.month}
                 id={`month-section-${group.month}`}
-                className="bg-white border border-zinc-200 rounded-2xl p-4 sm:p-5 space-y-4 shadow-xs"
+                draggable
+                onDragStart={(e) => {
+                  setDraggedMonthKey(group.month);
+                  e.dataTransfer.effectAllowed = 'move';
+                  e.dataTransfer.setData('text/x-client-month', group.month);
+                }}
+                onDragOver={(e) => {
+                  if (draggedMonthKey && draggedMonthKey !== group.month) {
+                    e.preventDefault();
+                    e.dataTransfer.dropEffect = 'move';
+                    if (dragOverMonthKey !== group.month) {
+                      setDragOverMonthKey(group.month);
+                    }
+                  } else if (draggedMovement && viewMode === 'lists') {
+                    e.preventDefault();
+                    e.dataTransfer.dropEffect = 'move';
+                    if (dragOverMonthKey !== group.month) {
+                      setDragOverMonthKey(group.month);
+                    }
+                  }
+                }}
+                onDrop={(e) => {
+                  if (draggedMonthKey && draggedMonthKey !== group.month) {
+                    e.preventDefault();
+                    handleReorderMonths(draggedMonthKey, group.month);
+                    setDraggedMonthKey(null);
+                    setDragOverMonthKey(null);
+                  } else if (
+                    draggedMovement &&
+                    viewMode === 'lists' &&
+                    onMoveClientMovement
+                  ) {
+                    e.preventDefault();
+                    onMoveClientMovement(
+                      draggedMovement.id,
+                      group.month,
+                      draggedMovement.clientType
+                    );
+                    setDraggedMovement(null);
+                    setDragOverTarget(null);
+                    setDragOverMonthKey(null);
+                  }
+                }}
+                onDragEnd={() => {
+                  setDraggedMonthKey(null);
+                  setDragOverMonthKey(null);
+                }}
+                className={`bg-white border rounded-2xl p-4 sm:p-5 space-y-4 shadow-xs transition-all ${
+                  viewMode === 'lists'
+                    ? 'w-[315px] sm:w-[345px] shrink-0 max-h-[calc(100vh-200px)] flex flex-col overflow-hidden'
+                    : ''
+                } ${
+                  isDraggingMonth
+                    ? 'opacity-45 border-orange-400 scale-[0.99]'
+                    : monthDropSide === 'left'
+                    ? 'border-orange-500 border-l-4 border-l-orange-500 ring-2 ring-orange-200 bg-orange-50/30'
+                    : monthDropSide === 'right'
+                    ? 'border-orange-500 border-r-4 border-r-orange-500 ring-2 ring-orange-200 bg-orange-50/30'
+                    : dragOverMonthKey === group.month && draggedMovement
+                    ? 'border-orange-500 ring-2 ring-orange-200 bg-orange-50/30'
+                    : 'border-zinc-200'
+                }`}
               >
                 {/* Month Group Header */}
-                <div className="flex items-center justify-between flex-wrap gap-2 pb-3 border-b border-zinc-200">
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-7 h-7 rounded-lg bg-orange-50 border border-orange-200 text-orange-600 flex items-center justify-center font-bold text-xs">
+                <div
+                  className="flex items-center justify-between flex-wrap gap-2 pb-3 border-b border-zinc-100 cursor-grab active:cursor-grabbing shrink-0"
+                  title="Drag month list left, right, up, or down to reorder"
+                >
+                  <div className="flex items-center gap-2">
+                    <GripVertical className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
+                    <div className="w-7 h-7 rounded-lg bg-orange-50 text-orange-600 border border-orange-200 flex items-center justify-center font-bold text-xs">
                       <Calendar className="w-3.5 h-3.5" />
                     </div>
                     <div className="flex items-baseline gap-2 flex-wrap">
@@ -539,6 +734,7 @@ export const ClientMovementView: React.FC<ClientMovementViewProps> = ({
                         draggable={Boolean(onMoveClientMovement)}
                         onDragStart={(e) => {
                           if (!onMoveClientMovement) return;
+                          e.stopPropagation();
                           setDraggedMovement({
                             id: movement.id,
                             clientType: movement.clientType,
@@ -589,21 +785,26 @@ export const ClientMovementView: React.FC<ClientMovementViewProps> = ({
                           }
                           setDraggedMovement(null);
                           setDragOverTarget(null);
+                          setDragOverMonthKey(null);
                         }}
-                        onDragEnd={() => {
+                        onDragEnd={(e) => {
+                          e.stopPropagation();
                           setDraggedMovement(null);
                           setDragOverTarget(null);
+                          setDragOverMonthKey(null);
                         }}
                         className={`group rounded-lg px-3 py-2 border transition-all flex flex-col justify-between ${
                           onMoveClientMovement ? 'cursor-grab active:cursor-grabbing' : ''
                         } ${
                           isDragging
-                            ? 'opacity-45 border-dashed border-orange-400 bg-orange-50/30'
+                            ? 'opacity-45 border-dashed border-orange-400 bg-orange-50/40'
                             : isCardDropTarget
-                            ? 'border-orange-500 ring-2 ring-orange-400/60 bg-orange-50/40 shadow-sm'
+                            ? isOnboarded
+                              ? 'border-emerald-500 ring-2 ring-emerald-200 bg-emerald-50/40 shadow-sm'
+                              : 'border-pink-500 ring-2 ring-pink-200 bg-pink-50/40 shadow-sm'
                             : isOnboarded
-                            ? 'bg-white border-emerald-200/90 hover:border-emerald-400 hover:shadow-xs'
-                            : 'bg-white border-pink-200/90 hover:border-pink-400 hover:shadow-xs'
+                            ? 'bg-white border-emerald-200/80 hover:border-emerald-400 hover:shadow-xs'
+                            : 'bg-white border-pink-200/80 hover:border-pink-400 hover:shadow-xs'
                         }`}
                       >
                         <div>
@@ -643,8 +844,8 @@ export const ClientMovementView: React.FC<ClientMovementViewProps> = ({
 
                           {/* Exit Reason (only for Exit clients, compact) */}
                           {!isOnboarded && (
-                            <p className="text-[11px] text-pink-900 bg-pink-50/70 border border-pink-100 rounded px-2 py-1 mt-1.5 line-clamp-2 flex items-start gap-1">
-                              <AlertCircle className="w-3 h-3 text-pink-600 shrink-0 mt-0.5" />
+                            <p className="text-[11px] text-pink-800 bg-pink-50/70 border border-pink-100 rounded px-2 py-1 mt-1.5 line-clamp-2 flex items-start gap-1">
+                              <AlertCircle className="w-3 h-3 text-pink-500 shrink-0 mt-0.5" />
                               <span>{movement.exitReason || 'No exit reason recorded'}</span>
                             </p>
                           )}
@@ -666,7 +867,7 @@ export const ClientMovementView: React.FC<ClientMovementViewProps> = ({
                                   className="w-2 h-2 rounded-full shrink-0"
                                   style={{ backgroundColor: admin.color }}
                                 />
-                                <span className="text-zinc-800 font-semibold truncate">
+                                <span className="text-zinc-700 font-semibold truncate">
                                   {admin.name}
                                 </span>
                               </>
@@ -701,147 +902,196 @@ export const ClientMovementView: React.FC<ClientMovementViewProps> = ({
                     monthExit.length > 0 ||
                     (draggedMovement?.clientType === 'exit' && draggedMovement.month !== group.month);
 
-                  return (
-                    <div className="space-y-4">
-                      {/* Subsection 1: Onboarding Projects */}
-                      {showOnboardedSection && (
+                  const bothSubSectionsVisible = showOnboardedSection && showExitSection;
+
+                  const subSections = subOrder
+                    .map((subType) => {
+                      const isOnboarded = subType === 'onboarded';
+                      if (isOnboarded && !showOnboardedSection) return null;
+                      if (!isOnboarded && !showExitSection) return null;
+                      const items = isOnboarded ? monthOnboarded : monthExit;
+                      const isZoneTarget = isOnboarded
+                        ? isOnboardedZoneTarget
+                        : isExitZoneTarget;
+                      const isDraggingSub =
+                        draggedSubSection?.month === group.month &&
+                        draggedSubSection?.clientType === subType;
+                      const isSubDropTarget =
+                        draggedSubSection &&
+                        draggedSubSection.month === group.month &&
+                        draggedSubSection.clientType !== subType &&
+                        dragOverSubSection?.month === group.month &&
+                        dragOverSubSection?.clientType === subType;
+
+                      return (
                         <div
-                          id={`month-onboarded-section-${group.month}`}
+                          key={subType}
+                          id={`month-${subType}-section-${group.month}`}
+                          draggable
+                          onDragStart={(e) => {
+                            e.stopPropagation();
+                            setDraggedSubSection({ month: group.month, clientType: subType });
+                            e.dataTransfer.effectAllowed = 'move';
+                            e.dataTransfer.setData('text/x-client-subsection', subType);
+                          }}
                           onDragOver={(e) => {
-                            if (!draggedMovement || draggedMovement.clientType !== 'onboarded') return;
+                            if (draggedSubSection && draggedSubSection.month === group.month) {
+                              e.preventDefault();
+                              e.stopPropagation();
+                              e.dataTransfer.dropEffect = 'move';
+                              setDragOverSubSection({ month: group.month, clientType: subType });
+                              return;
+                            }
+                            if (!draggedMovement || draggedMovement.clientType !== subType) return;
                             e.preventDefault();
+                            e.stopPropagation();
                             e.dataTransfer.dropEffect = 'move';
                             if (
                               dragOverTarget?.month !== group.month ||
-                              dragOverTarget?.clientType !== 'onboarded' ||
+                              dragOverTarget?.clientType !== subType ||
                               dragOverTarget?.cardId
                             ) {
-                              setDragOverTarget({ month: group.month, clientType: 'onboarded' });
+                              setDragOverTarget({ month: group.month, clientType: subType });
                             }
                           }}
                           onDragLeave={(e) => {
                             if (e.currentTarget.contains(e.relatedTarget as Node)) return;
-                            if (dragOverTarget?.month === group.month && dragOverTarget?.clientType === 'onboarded') {
+                            if (dragOverSubSection?.clientType === subType) {
+                              setDragOverSubSection(null);
+                            }
+                            if (
+                              dragOverTarget?.month === group.month &&
+                              dragOverTarget?.clientType === subType
+                            ) {
                               setDragOverTarget(null);
                             }
                           }}
                           onDrop={(e) => {
                             e.preventDefault();
-                            if (draggedMovement && draggedMovement.clientType === 'onboarded' && onMoveClientMovement) {
-                              onMoveClientMovement(draggedMovement.id, group.month, 'onboarded');
+                            e.stopPropagation();
+                            if (
+                              draggedSubSection &&
+                              draggedSubSection.month === group.month &&
+                              draggedSubSection.clientType !== subType
+                            ) {
+                              handleSwapSubSections(draggedSubSection.clientType, subType);
+                              setDraggedSubSection(null);
+                              setDragOverSubSection(null);
+                              return;
+                            }
+                            if (
+                              draggedMovement &&
+                              draggedMovement.clientType === subType &&
+                              onMoveClientMovement
+                            ) {
+                              onMoveClientMovement(draggedMovement.id, group.month, subType);
                             }
                             setDraggedMovement(null);
                             setDragOverTarget(null);
+                            setDragOverMonthKey(null);
                           }}
-                          className={`space-y-2.5 rounded-xl transition-colors ${
-                            isOnboardedZoneTarget ? 'bg-emerald-50/50 ring-2 ring-emerald-400/60 p-2 -m-2' : ''
+                          onDragEnd={(e) => {
+                            e.stopPropagation();
+                            setDraggedSubSection(null);
+                            setDragOverSubSection(null);
+                          }}
+                          className={`space-y-2.5 rounded-xl p-2.5 border transition-all ${
+                            isDraggingSub
+                              ? 'opacity-45 border-orange-400'
+                              : isSubDropTarget
+                              ? 'border-orange-500 ring-2 ring-orange-200 bg-orange-50/40'
+                              : isZoneTarget
+                              ? isOnboarded
+                                ? 'bg-emerald-50/60 border-emerald-300 ring-2 ring-emerald-300'
+                                : 'bg-pink-50/60 border-pink-300 ring-2 ring-pink-300'
+                              : 'border-zinc-200/80 bg-zinc-50/50'
                           }`}
                         >
-                          <div className="flex items-center justify-between gap-2">
-                            <div className="flex items-center gap-2 text-xs font-bold text-emerald-800">
-                              <UserCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                              <span>Onboarding Projects</span>
-                              <span className="text-zinc-400">·</span>
-                              <span className="tabular-nums text-emerald-700">
-                                {monthOnboarded.length}
+                          <div
+                            className="flex items-center justify-between gap-2 cursor-grab active:cursor-grabbing"
+                            title="Drag list left or right"
+                          >
+                            <div
+                              className={`flex items-center gap-1.5 text-xs font-bold ${
+                                isOnboarded ? 'text-emerald-700' : 'text-pink-700'
+                              }`}
+                            >
+                              <GripVertical className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
+                              {isOnboarded ? (
+                                <UserCheck className="w-3.5 h-3.5 shrink-0" />
+                              ) : (
+                                <UserMinus className="w-3.5 h-3.5 shrink-0" />
+                              )}
+                              <span>
+                                {isOnboarded ? 'Onboarding Projects' : 'Exit Projects'}
+                              </span>
+                              <span className="text-zinc-300">·</span>
+                              <span
+                                className={`tabular-nums ${
+                                  isOnboarded ? 'text-emerald-600' : 'text-pink-600'
+                                }`}
+                              >
+                                {items.length}
                               </span>
                             </div>
                             <button
                               type="button"
                               onClick={() =>
                                 onRequireAdminAuth(() =>
-                                  onOpenAddClient('onboarded', group.month)
+                                  onOpenAddClient(subType, group.month)
                                 )
                               }
-                              className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 hover:text-emerald-900 cursor-pointer"
+                              className={`inline-flex items-center gap-1 text-[11px] font-bold cursor-pointer ${
+                                isOnboarded
+                                  ? 'text-emerald-700 hover:text-emerald-800'
+                                  : 'text-pink-700 hover:text-pink-800'
+                              }`}
                             >
                               <Plus className="w-3 h-3" />
-                              <span>Add Onboarded</span>
+                              <span>{isOnboarded ? 'Add Onboarded' : 'Add Exit'}</span>
                             </button>
                           </div>
 
-                          {monthOnboarded.length > 0 ? (
-                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-                              {monthOnboarded.map(renderMovementCard)}
-                            </div>
-                          ) : (
-                            <div className="rounded-lg border border-dashed border-emerald-300 py-3 px-4 text-center text-[11px] font-semibold text-emerald-700">
-                              Drop Onboarded card here to move to {formatMonthLabel(group.month)}
-                            </div>
-                          )}
-                        </div>
-                      )}
-
-                      {/* Subsection 2: Exit Projects (Separated by hairline divider & spacing) */}
-                      {showExitSection && (
-                        <div
-                          id={`month-exit-section-${group.month}`}
-                          onDragOver={(e) => {
-                            if (!draggedMovement || draggedMovement.clientType !== 'exit') return;
-                            e.preventDefault();
-                            e.dataTransfer.dropEffect = 'move';
-                            if (
-                              dragOverTarget?.month !== group.month ||
-                              dragOverTarget?.clientType !== 'exit' ||
-                              dragOverTarget?.cardId
-                            ) {
-                              setDragOverTarget({ month: group.month, clientType: 'exit' });
-                            }
-                          }}
-                          onDragLeave={(e) => {
-                            if (e.currentTarget.contains(e.relatedTarget as Node)) return;
-                            if (dragOverTarget?.month === group.month && dragOverTarget?.clientType === 'exit') {
-                              setDragOverTarget(null);
-                            }
-                          }}
-                          onDrop={(e) => {
-                            e.preventDefault();
-                            if (draggedMovement && draggedMovement.clientType === 'exit' && onMoveClientMovement) {
-                              onMoveClientMovement(draggedMovement.id, group.month, 'exit');
-                            }
-                            setDraggedMovement(null);
-                            setDragOverTarget(null);
-                          }}
-                          className={`space-y-2.5 rounded-xl transition-colors ${
-                            showOnboardedSection
-                              ? 'pt-4 border-t border-zinc-200'
-                              : ''
-                          } ${isExitZoneTarget ? 'bg-pink-50/50 ring-2 ring-pink-400/60 p-2 -m-2' : ''}`}
-                        >
-                          <div className="flex items-center justify-between gap-2">
-                            <div className="flex items-center gap-2 text-xs font-bold text-pink-800">
-                              <UserMinus className="w-3.5 h-3.5 text-pink-600 shrink-0" />
-                              <span>Exit Projects</span>
-                              <span className="text-zinc-400">·</span>
-                              <span className="tabular-nums text-pink-700">
-                                {monthExit.length}
-                              </span>
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                onRequireAdminAuth(() =>
-                                  onOpenAddClient('exit', group.month)
-                                )
+                          {items.length > 0 ? (
+                            <div
+                              className={
+                                viewMode === 'lists'
+                                  ? 'space-y-2'
+                                  : bothSubSectionsVisible
+                                  ? 'grid grid-cols-1 sm:grid-cols-2 gap-2.5'
+                                  : 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5'
                               }
-                              className="inline-flex items-center gap-1 text-[11px] font-bold text-pink-700 hover:text-pink-900 cursor-pointer"
                             >
-                              <Plus className="w-3 h-3" />
-                              <span>Add Exit</span>
-                            </button>
-                          </div>
-
-                          {monthExit.length > 0 ? (
-                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-                              {monthExit.map(renderMovementCard)}
+                              {items.map(renderMovementCard)}
                             </div>
                           ) : (
-                            <div className="rounded-lg border border-dashed border-pink-300 py-3 px-4 text-center text-[11px] font-semibold text-pink-700">
-                              Drop Exit card here to move to {formatMonthLabel(group.month)}
+                            <div
+                              className={`rounded-lg border border-dashed py-3 px-4 text-center text-[11px] font-semibold ${
+                                isOnboarded
+                                  ? 'border-emerald-300 text-emerald-700'
+                                  : 'border-pink-300 text-pink-700'
+                              }`}
+                            >
+                              Drop {isOnboarded ? 'Onboarded' : 'Exit'} card here to move to{' '}
+                              {formatMonthLabel(group.month)}
                             </div>
                           )}
                         </div>
-                      )}
+                      );
+                    })
+                    .filter(Boolean);
+
+                  return (
+                    <div
+                      className={
+                        viewMode === 'lists'
+                          ? 'space-y-3 overflow-y-auto flex-1 pr-0.5 custom-scrollbar'
+                          : bothSubSectionsVisible
+                          ? 'grid grid-cols-1 lg:grid-cols-2 gap-4 items-start'
+                          : 'space-y-4'
+                      }
+                    >
+                      {subSections}
                     </div>
                   );
                 })()}

@@ -6,7 +6,9 @@ import {
   Trash2,
   Briefcase,
   Users,
-  GripVertical
+  GripVertical,
+  Columns,
+  LayoutGrid,
 } from 'lucide-react';
 import { Admin, Designer } from '../types';
 
@@ -39,6 +41,7 @@ export function AdminDesignerAllotment({
   onReorderAdmins,
   onMoveDesignerCard,
 }: AdminDesignerAllotmentProps) {
+  const [layoutMode, setLayoutMode] = useState<'lists' | 'grid'>('lists');
   const [dragState, setDragState] = useState<DesignerDragState>(null);
   const [overAdminId, setOverAdminId] = useState<string | 'unassigned' | null>(null);
   const [overDesignerKey, setOverDesignerKey] = useState<string | null>(null);
@@ -54,8 +57,8 @@ export function AdminDesignerAllotment({
       {/* Section Header */}
       <div className="flex items-center justify-between flex-wrap gap-4 mb-6 pb-4 border-b border-zinc-200">
         <div className="flex items-start gap-3">
-          <div className="w-10 h-10 rounded-xl bg-orange-50 border border-orange-200 flex items-center justify-center shrink-0">
-            <UserCheck className="w-5 h-5 text-orange-600" />
+          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-orange-500 to-pink-600 text-white flex items-center justify-center shrink-0 shadow-xs">
+            <UserCheck className="w-5 h-5" />
           </div>
           <div>
             <div className="flex items-center gap-2">
@@ -64,20 +67,53 @@ export function AdminDesignerAllotment({
                 {designers.length} Designers
               </span>
             </div>
-            <p className="text-xs font-medium text-zinc-600 mt-0.5">
-              Manage, allot, drag to move or reorder designers and admin cards.
+            <p className="text-xs font-medium text-zinc-500 mt-0.5">
+              Drag admin lists left or right to reorder, and drag designer cards across lists.
             </p>
           </div>
         </div>
 
-        <button
-          id="add-designer-main-btn"
-          onClick={() => onAddDesignerForAdmin()}
-          className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-white bg-gradient-to-r from-orange-500 to-orange-600 hover:from-orange-600 hover:to-orange-700 rounded-xl shadow-md shadow-orange-500/20 transition-all cursor-pointer"
-        >
-          <Plus className="w-4 h-4" />
-          <span>Add New Designer</span>
-        </button>
+        <div className="flex items-center gap-2.5">
+          <div className="flex items-center bg-zinc-100 border border-zinc-200 rounded-xl p-1 shadow-2xs">
+            <button
+              id="designer-view-lists-btn"
+              type="button"
+              onClick={() => setLayoutMode('lists')}
+              title="Horizontal Lists View (Drag Lists Left & Right)"
+              className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                layoutMode === 'lists'
+                  ? 'bg-white text-orange-600 shadow-xs'
+                  : 'text-zinc-500 hover:text-black'
+              }`}
+            >
+              <Columns className="w-3.5 h-3.5" />
+              <span>Lists</span>
+            </button>
+            <button
+              id="designer-view-grid-btn"
+              type="button"
+              onClick={() => setLayoutMode('grid')}
+              title="Grid View"
+              className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                layoutMode === 'grid'
+                  ? 'bg-white text-orange-600 shadow-xs'
+                  : 'text-zinc-500 hover:text-black'
+              }`}
+            >
+              <LayoutGrid className="w-3.5 h-3.5" />
+              <span>Grid</span>
+            </button>
+          </div>
+
+          <button
+            id="add-designer-main-btn"
+            onClick={() => onAddDesignerForAdmin()}
+            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-white bg-gradient-to-r from-orange-500 to-orange-600 hover:from-orange-600 hover:to-orange-700 rounded-xl shadow-xs transition-all cursor-pointer"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Add New Designer</span>
+          </button>
+        </div>
       </div>
 
       {/* Admin Designer Cards Grid */}
@@ -97,14 +133,32 @@ export function AdminDesignerAllotment({
           </button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-          {admins.map((admin) => {
+        <div
+          className={
+            layoutMode === 'lists'
+              ? 'flex items-start gap-4 overflow-x-auto pb-4 scrollbar-thin'
+              : 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5'
+          }
+        >
+          {admins.map((admin, idx) => {
             const adminDesigners = designers.filter((d) =>
               d.allocatedAdminIds.includes(admin.id)
             );
             const isDraggingAdmin =
               dragState?.kind === 'admin' && dragState.adminId === admin.id;
             const isAdminDropTarget = overAdminId === admin.id && !isDraggingAdmin;
+            const draggedAdminIdx =
+              dragState?.kind === 'admin'
+                ? admins.findIndex((a) => a.id === dragState.adminId)
+                : -1;
+            const adminDropSide =
+              dragState?.kind === 'admin' &&
+              isAdminDropTarget &&
+              draggedAdminIdx !== -1
+                ? idx < draggedAdminIdx
+                  ? 'left'
+                  : 'right'
+                : null;
 
             return (
               <div
@@ -137,11 +191,17 @@ export function AdminDesignerAllotment({
                 }}
                 onDragEnd={resetDrag}
                 className={`bg-white border rounded-2xl overflow-hidden flex flex-col transition-all shadow-xs group ${
+                  layoutMode === 'lists' ? 'w-[280px] sm:w-[300px] shrink-0' : ''
+                } ${
                   isDraggingAdmin
                     ? 'opacity-45 border-orange-400 scale-[0.98]'
+                    : adminDropSide === 'left'
+                    ? 'border-orange-500 border-l-4 border-l-orange-500 ring-2 ring-orange-200'
+                    : adminDropSide === 'right'
+                    ? 'border-orange-500 border-r-4 border-r-orange-500 ring-2 ring-orange-200'
                     : isAdminDropTarget
-                    ? 'border-orange-500 ring-2 ring-orange-400/50'
-                    : 'border-zinc-200 hover:border-zinc-300'
+                    ? 'border-orange-500 ring-2 ring-orange-200'
+                    : 'border-zinc-200 hover:border-orange-300'
                 }`}
               >
                 {/* Admin Header Banner */}
@@ -162,7 +222,7 @@ export function AdminDesignerAllotment({
                       <h4 className="text-sm font-black text-black truncate">
                         {admin.name}
                       </h4>
-                      <p className="text-[11px] font-semibold text-zinc-600 truncate">
+                      <p className="text-[11px] font-semibold text-zinc-500 truncate">
                         {admin.department}
                       </p>
                     </div>
@@ -172,7 +232,7 @@ export function AdminDesignerAllotment({
                     id={`add-designer-to-${admin.id}-btn`}
                     onClick={() => onAddDesignerForAdmin(admin.id)}
                     title={`Add designer to ${admin.name}`}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-bold text-orange-700 bg-orange-50 hover:bg-orange-100 border border-orange-200 rounded-lg transition-colors shrink-0 cursor-pointer"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-bold text-orange-600 bg-orange-50 hover:bg-orange-100 border border-orange-200 rounded-lg transition-colors shrink-0 cursor-pointer"
                   >
                     <Plus className="w-3 h-3" />
                     <span>Add</span>
@@ -184,11 +244,11 @@ export function AdminDesignerAllotment({
                   {adminDesigners.length === 0 ? (
                     <div className={`py-6 px-3 border border-dashed rounded-xl text-center my-auto shadow-2xs transition-colors ${
                       isAdminDropTarget && dragState?.kind === 'designer'
-                        ? 'border-orange-500 bg-orange-50/60'
+                        ? 'border-orange-500 bg-orange-50/70'
                         : 'border-zinc-300 bg-zinc-50/60'
                     }`}>
                       <Users className="w-6 h-6 text-zinc-400 mx-auto mb-1.5" />
-                      <p className="text-xs font-bold text-zinc-800">
+                      <p className="text-xs font-bold text-black">
                         {isAdminDropTarget && dragState?.kind === 'designer'
                           ? 'Drop Designer Here'
                           : 'No Designer Allotted'}
@@ -196,7 +256,7 @@ export function AdminDesignerAllotment({
                       <p className="text-[11px] font-medium text-zinc-500 mb-2">Assign a designer to handle {admin.name}&apos;s projects</p>
                       <button
                         onClick={() => onAddDesignerForAdmin(admin.id)}
-                        className="inline-flex items-center gap-1 px-3 py-1 text-xs font-bold text-orange-700 bg-orange-50 hover:bg-orange-100 border border-orange-200 rounded-lg transition-colors cursor-pointer"
+                        className="inline-flex items-center gap-1 px-3 py-1 text-xs font-bold text-orange-600 bg-orange-50 hover:bg-orange-100 border border-orange-200 rounded-lg transition-colors cursor-pointer"
                       >
                         <Plus className="w-3 h-3" />
                         <span>Add Designer</span>
@@ -254,26 +314,26 @@ export function AdminDesignerAllotment({
                             e.stopPropagation();
                             resetDrag();
                           }}
-                          className={`bg-zinc-50/80 border hover:bg-orange-50/20 rounded-xl p-3 transition-all flex flex-col gap-2 relative group/item cursor-grab active:cursor-grabbing ${
+                          className={`bg-zinc-50 border hover:bg-orange-50/40 rounded-xl p-3 transition-all flex flex-col gap-2 relative group/item cursor-grab active:cursor-grabbing ${
                             isDraggingDesigner
                               ? 'opacity-45 border-orange-400 scale-[0.98]'
                               : isDesignerTarget
-                              ? 'border-orange-500 ring-2 ring-orange-400/60 bg-orange-50/50'
+                              ? 'border-orange-500 ring-2 ring-orange-200 bg-orange-50/50'
                               : 'border-zinc-200 hover:border-orange-300'
                           }`}
                         >
                           <div className="flex items-start justify-between gap-2">
                             <div className="flex items-center gap-2 min-w-0">
-                              <GripVertical className="w-3.5 h-3.5 text-zinc-300 group-hover/item:text-orange-500 shrink-0" />
-                              <div className="w-8 h-8 rounded-lg bg-white border border-zinc-200 shadow-2xs flex items-center justify-center font-black text-xs text-orange-600 shrink-0">
+                              <GripVertical className="w-3.5 h-3.5 text-zinc-300 group-hover/item:text-orange-400 shrink-0" />
+                              <div className="w-8 h-8 rounded-lg bg-zinc-900 text-white flex items-center justify-center font-black text-xs shrink-0">
                                 {designer.name.split(' ').map((n) => n[0]).join('').substring(0, 2)}
                               </div>
                               <div className="min-w-0">
                                 <h5 className="text-xs font-black text-black truncate">
                                   {designer.name}
                                 </h5>
-                                <div className="flex items-center gap-1 text-[10px] font-semibold text-zinc-600">
-                                  <Briefcase className="w-3 h-3 text-zinc-500 shrink-0" />
+                                <div className="flex items-center gap-1 text-[10px] font-semibold text-zinc-500">
+                                  <Briefcase className="w-3 h-3 text-orange-500 shrink-0" />
                                   <span className="truncate">{designer.role}</span>
                                 </div>
                               </div>
@@ -284,7 +344,7 @@ export function AdminDesignerAllotment({
                                 id={`edit-designer-${designer.id}-btn`}
                                 onClick={() => onEditDesigner(designer)}
                                 title="Edit Designer"
-                                className="p-1.5 text-zinc-400 hover:text-orange-600 hover:bg-orange-50 rounded-md transition-colors cursor-pointer"
+                                className="p-1.5 text-zinc-500 hover:text-orange-600 hover:bg-white rounded-md transition-colors cursor-pointer"
                               >
                                 <Pencil className="w-3.5 h-3.5" />
                               </button>
@@ -292,7 +352,7 @@ export function AdminDesignerAllotment({
                                 id={`delete-designer-${designer.id}-btn`}
                                 onClick={() => onDeleteDesigner(designer.id)}
                                 title="Delete / Unallot Designer"
-                                className="p-1.5 text-zinc-400 hover:text-pink-600 hover:bg-pink-50 rounded-md transition-colors cursor-pointer"
+                                className="p-1.5 text-zinc-500 hover:text-pink-600 hover:bg-pink-50 rounded-md transition-colors cursor-pointer"
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
                               </button>
@@ -333,15 +393,17 @@ export function AdminDesignerAllotment({
                   resetDrag();
                 }}
                 className={`bg-white border rounded-2xl overflow-hidden flex flex-col shadow-xs transition-all ${
+                  layoutMode === 'lists' ? 'w-[280px] sm:w-[300px] shrink-0' : ''
+                } ${
                   overAdminId === 'unassigned'
-                    ? 'border-orange-500 ring-2 ring-orange-400/50'
+                    ? 'border-orange-500 ring-2 ring-orange-200'
                     : 'border-zinc-200'
                 }`}
               >
                 <div className="p-3.5 border-b border-zinc-200 flex items-center justify-between gap-2 bg-zinc-50 border-l-4 border-l-zinc-400">
                   <div className="min-w-0">
                     <h4 className="text-sm font-black text-black truncate">Unassigned Designers</h4>
-                    <p className="text-[11px] font-semibold text-zinc-600 truncate">Drag to allot to an Admin</p>
+                    <p className="text-[11px] font-semibold text-zinc-500 truncate">Drag to allot to an Admin</p>
                   </div>
                 </div>
                 <div className="p-3.5 flex-1 flex flex-col gap-3 bg-white">
@@ -383,21 +445,21 @@ export function AdminDesignerAllotment({
                           resetDrag();
                         }}
                         onDragEnd={resetDrag}
-                        className={`bg-zinc-50/80 border hover:border-orange-300 rounded-xl p-3 transition-all flex items-start justify-between gap-2 cursor-grab active:cursor-grabbing ${
+                        className={`bg-zinc-50 border hover:border-orange-300 hover:bg-orange-50/40 rounded-xl p-3 transition-all flex items-start justify-between gap-2 cursor-grab active:cursor-grabbing ${
                           overDesignerKey === dKey && dragState?.kind === 'designer'
-                            ? 'border-orange-500 ring-2 ring-orange-400/60'
+                            ? 'border-orange-500 ring-2 ring-orange-200'
                             : 'border-zinc-200'
                         }`}
                       >
                         <div className="flex items-center gap-2 min-w-0">
                           <GripVertical className="w-3.5 h-3.5 text-zinc-300 shrink-0" />
-                          <div className="w-8 h-8 rounded-lg bg-white border border-zinc-200 flex items-center justify-center font-black text-xs text-orange-600 shrink-0">
+                          <div className="w-8 h-8 rounded-lg bg-zinc-900 text-white flex items-center justify-center font-black text-xs shrink-0">
                             {designer.name.split(' ').map((n) => n[0]).join('').substring(0, 2)}
                           </div>
                           <div className="min-w-0">
                             <h5 className="text-xs font-black text-black truncate">{designer.name}</h5>
-                            <div className="flex items-center gap-1 text-[10px] font-semibold text-zinc-600">
-                              <Briefcase className="w-3 h-3 text-zinc-500 shrink-0" />
+                            <div className="flex items-center gap-1 text-[10px] font-semibold text-zinc-500">
+                              <Briefcase className="w-3 h-3 text-orange-500 shrink-0" />
                               <span className="truncate">{designer.role}</span>
                             </div>
                           </div>
@@ -406,14 +468,14 @@ export function AdminDesignerAllotment({
                           <button
                             onClick={() => onEditDesigner(designer)}
                             title="Edit Designer"
-                            className="p-1.5 text-zinc-400 hover:text-orange-600 hover:bg-orange-50 rounded-md transition-colors cursor-pointer"
+                            className="p-1.5 text-zinc-500 hover:text-orange-600 hover:bg-white rounded-md transition-colors cursor-pointer"
                           >
                             <Pencil className="w-3.5 h-3.5" />
                           </button>
                           <button
                             onClick={() => onDeleteDesigner(designer.id)}
                             title="Delete Designer"
-                            className="p-1.5 text-zinc-400 hover:text-pink-600 hover:bg-pink-50 rounded-md transition-colors cursor-pointer"
+                            className="p-1.5 text-zinc-500 hover:text-pink-600 hover:bg-pink-50 rounded-md transition-colors cursor-pointer"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>

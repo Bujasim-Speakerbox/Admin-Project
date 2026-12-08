@@ -28,6 +28,7 @@ interface AdminKanbanColumnProps {
   draggedItem: KanbanDragItem;
   dragOverColumnId: string | null;
   dragOverProjectId: string | null;
+  columnDropSide?: 'left' | 'right' | null;
   onDragStartColumn: (adminId: string) => void;
   onDragStartProject: (projectId: string, fromAdminId: string) => void;
   onDragOverColumn: (adminId: string) => void;
@@ -48,6 +49,7 @@ export const AdminKanbanColumn: React.FC<AdminKanbanColumnProps> = ({
   draggedItem,
   dragOverColumnId,
   dragOverProjectId,
+  columnDropSide = null,
   onDragStartColumn,
   onDragStartProject,
   onDragOverColumn,
@@ -84,18 +86,18 @@ export const AdminKanbanColumn: React.FC<AdminKanbanColumnProps> = ({
     return start || end || '1 to 30 or 31';
   };
 
-  // Status color helper for date badge
+  // Status color helper
   const getDateBadgeClass = (status: ProjectStatus) => {
     switch (status) {
       case 'Active':
       case 'Completed':
-        return 'bg-emerald-50 text-emerald-800 border-emerald-200';
+        return 'bg-emerald-50 text-emerald-700 border-emerald-200';
       case 'In Progress':
-        return 'bg-pink-50 text-pink-800 border-pink-200';
+        return 'bg-orange-50 text-orange-700 border-orange-200';
       case 'On Hold':
-        return 'bg-amber-50 text-amber-800 border-amber-200';
+        return 'bg-pink-50 text-pink-700 border-pink-200';
       default:
-        return 'bg-zinc-100 text-zinc-700 border-zinc-300';
+        return 'bg-zinc-100 text-zinc-700 border-zinc-200';
     }
   };
 
@@ -130,9 +132,13 @@ export const AdminKanbanColumn: React.FC<AdminKanbanColumnProps> = ({
       className={`w-[260px] sm:w-[275px] shrink-0 bg-zinc-100/80 rounded-2xl border flex flex-col max-h-[calc(100vh-170px)] shadow-xs overflow-hidden group/col transition-all ${
         isDraggingThisColumn
           ? 'opacity-50 border-orange-400 scale-[0.99]'
+          : columnDropSide === 'left'
+          ? 'border-orange-500 border-l-4 border-l-orange-500 ring-2 ring-orange-200 bg-orange-50/40'
+          : columnDropSide === 'right'
+          ? 'border-orange-500 border-r-4 border-r-orange-500 ring-2 ring-orange-200 bg-orange-50/40'
           : isColumnDropTarget
-          ? 'border-orange-500 ring-2 ring-orange-400/50 bg-orange-50/40'
-          : 'border-zinc-300'
+          ? 'border-orange-500 ring-2 ring-orange-200 bg-orange-50/40'
+          : 'border-zinc-200'
       }`}
     >
       {/* Column Header */}
@@ -146,7 +152,7 @@ export const AdminKanbanColumn: React.FC<AdminKanbanColumnProps> = ({
           <h3 className="text-xs font-black text-black tracking-wider uppercase truncate">
             {admin.name}
           </h3>
-          <span className="px-2 py-0.5 text-[10px] font-bold text-zinc-800 bg-zinc-100 border border-zinc-200 rounded-full shrink-0">
+          <span className="px-2 py-0.5 text-[10px] font-bold text-zinc-700 bg-zinc-100 rounded-full shrink-0 tabular-nums">
             {projects.length}
           </span>
         </div>
@@ -154,7 +160,7 @@ export const AdminKanbanColumn: React.FC<AdminKanbanColumnProps> = ({
         <div className="flex items-center gap-0.5 shrink-0">
           <button 
             type="button"
-            className="p-1 text-zinc-400 hover:text-black rounded hover:bg-zinc-100 transition-colors"
+            className="p-1 text-zinc-400 hover:text-orange-600 rounded hover:bg-orange-50 transition-colors"
             title="Drag column left/right or cards across columns"
           >
             <ArrowRightLeft className="w-3.5 h-3.5" />
@@ -177,7 +183,7 @@ export const AdminKanbanColumn: React.FC<AdminKanbanColumnProps> = ({
                     setShowMenu(false);
                     onEditAdmin(admin);
                   }}
-                  className="w-full px-3 py-1.5 text-left text-xs font-semibold text-zinc-800 hover:bg-orange-50 hover:text-orange-700 flex items-center gap-2"
+                  className="w-full px-3 py-1.5 text-left text-xs font-semibold text-zinc-700 hover:bg-orange-50 hover:text-black flex items-center gap-2 cursor-pointer"
                 >
                   <Edit2 className="w-3 h-3 text-orange-600" />
                   <span>Edit Admin</span>
@@ -188,7 +194,7 @@ export const AdminKanbanColumn: React.FC<AdminKanbanColumnProps> = ({
                     setShowMenu(false);
                     onDeleteAdmin(admin.id);
                   }}
-                  className="w-full px-3 py-1.5 text-left text-xs font-semibold text-pink-700 hover:bg-pink-50 flex items-center gap-2"
+                  className="w-full px-3 py-1.5 text-left text-xs font-semibold text-pink-600 hover:bg-pink-50 flex items-center gap-2 cursor-pointer"
                 >
                   <Trash2 className="w-3 h-3" />
                   <span>Delete Admin</span>
@@ -204,7 +210,7 @@ export const AdminKanbanColumn: React.FC<AdminKanbanColumnProps> = ({
         {projects.length === 0 ? (
           <div className={`p-4 text-center border border-dashed rounded-xl bg-white shadow-2xs transition-colors ${
             isColumnDropTarget && draggedItem?.kind === 'project'
-              ? 'border-orange-500 bg-orange-50/60'
+              ? 'border-orange-500 bg-orange-50/70'
               : 'border-zinc-300'
           }`}>
             <p className="text-[11px] font-semibold text-zinc-500 mb-2">
@@ -214,7 +220,7 @@ export const AdminKanbanColumn: React.FC<AdminKanbanColumnProps> = ({
             </p>
             <button
               onClick={() => onAddProjectForAdmin(admin.id)}
-              className="inline-flex items-center gap-1 px-3 py-1 text-[11px] font-bold text-orange-700 bg-orange-50 hover:bg-orange-100 border border-orange-200 rounded-lg transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1 px-3 py-1 text-[11px] font-bold text-orange-600 bg-orange-50 hover:bg-orange-100 border border-orange-200 rounded-lg transition-colors cursor-pointer"
             >
               <Plus className="w-3 h-3" />
               <span>Add Card</span>
@@ -260,17 +266,17 @@ export const AdminKanbanColumn: React.FC<AdminKanbanColumnProps> = ({
                 }}
                 onMouseEnter={() => setHoveredCardId(project.id)}
                 onMouseLeave={() => setHoveredCardId(null)}
-                className={`bg-white hover:bg-orange-50/40 border rounded-xl p-3 shadow-xs transition-all group relative cursor-grab active:cursor-grabbing ${
+                className={`bg-white hover:bg-zinc-50/70 border rounded-xl p-3 shadow-xs transition-all group relative cursor-grab active:cursor-grabbing ${
                   isDraggingThisCard
                     ? 'opacity-45 border-orange-400 scale-[0.98]'
                     : isCardDropTarget
-                    ? 'border-orange-500 ring-2 ring-orange-400/60 bg-orange-50/60'
-                    : 'border-zinc-200 hover:border-orange-400'
+                    ? 'border-orange-500 ring-2 ring-orange-200 bg-orange-50/50'
+                    : 'border-zinc-200 hover:border-orange-300'
                 }`}
               >
                 {/* Category Banner / Header Tag with Date on Right */}
                 <div className="flex items-center justify-between gap-1 mb-1.5">
-                  <div className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-zinc-100 border border-zinc-200 text-[9px] font-bold uppercase tracking-wider text-zinc-800 min-w-0 max-w-[calc(100%-80px)] truncate">
+                  <div className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-zinc-100 border border-zinc-200 text-[9px] font-bold uppercase tracking-wider text-zinc-700 min-w-0 max-w-[calc(100%-80px)] truncate">
                     <span className="w-1.5 h-1.5 rounded-full bg-orange-500 shrink-0" />
                     <span className="truncate">{project.category || 'General'}</span>
                   </div>
@@ -289,7 +295,7 @@ export const AdminKanbanColumn: React.FC<AdminKanbanColumnProps> = ({
                 {/* Main Card Title */}
                 <div className="flex items-start justify-between gap-1.5 mb-1">
                   <div className="flex items-center gap-1 min-w-0">
-                    <GripVertical className="w-3 h-3 text-zinc-300 group-hover:text-orange-500 shrink-0 transition-colors" />
+                    <GripVertical className="w-3 h-3 text-zinc-300 group-hover:text-orange-400 shrink-0 transition-colors" />
                     <h4 className="text-xs font-black text-black uppercase tracking-tight leading-snug group-hover:text-orange-600 transition-colors truncate">
                       {project.name}
                     </h4>
@@ -297,13 +303,13 @@ export const AdminKanbanColumn: React.FC<AdminKanbanColumnProps> = ({
 
                   {/* Card Quick Actions */}
                   {isHovered && (
-                    <div className="flex items-center gap-0.5 bg-white rounded p-0.5 border border-zinc-300 shadow-md absolute top-1.5 right-1.5 z-10">
+                    <div className="flex items-center gap-0.5 bg-white rounded p-0.5 border border-zinc-200 shadow-md absolute top-1.5 right-1.5 z-10">
                       <button
                         onClick={(e) => {
                           e.stopPropagation();
                           onEditProject(project);
                         }}
-                        className="p-1 text-zinc-500 hover:text-orange-600 hover:bg-orange-50 rounded transition-colors"
+                        className="p-1 text-zinc-500 hover:text-orange-600 hover:bg-orange-50 rounded transition-colors cursor-pointer"
                         title="Edit Project"
                       >
                         <Edit2 className="w-3 h-3" />
@@ -313,7 +319,7 @@ export const AdminKanbanColumn: React.FC<AdminKanbanColumnProps> = ({
                           e.stopPropagation();
                           onDeleteProject(project.id);
                         }}
-                        className="p-1 text-zinc-500 hover:text-pink-600 hover:bg-pink-50 rounded transition-colors"
+                        className="p-1 text-zinc-500 hover:text-pink-600 hover:bg-pink-50 rounded transition-colors cursor-pointer"
                         title="Delete Project"
                       >
                         <Trash2 className="w-3 h-3" />
@@ -333,10 +339,10 @@ export const AdminKanbanColumn: React.FC<AdminKanbanColumnProps> = ({
         <button
           id={`add-card-footer-${admin.id}`}
           onClick={() => onAddProjectForAdmin(admin.id)}
-          className="w-full flex items-center justify-between px-3 py-1.5 text-xs font-bold text-zinc-700 hover:text-orange-700 hover:bg-orange-50 rounded-xl transition-all group/btn cursor-pointer"
+          className="w-full flex items-center justify-between px-3 py-1.5 text-xs font-bold text-zinc-600 hover:text-orange-600 hover:bg-orange-50 rounded-xl transition-all group/btn cursor-pointer"
         >
           <div className="flex items-center gap-1.5">
-            <Plus className="w-3.5 h-3.5 text-orange-600 transition-colors" />
+            <Plus className="w-3.5 h-3.5 transition-colors" />
             <span>Add a card</span>
           </div>
           <ChevronRight className="w-3 h-3 opacity-0 group-hover/btn:opacity-100 text-orange-600 transition-all" />

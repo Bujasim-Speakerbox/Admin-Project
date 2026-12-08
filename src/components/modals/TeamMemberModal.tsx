@@ -93,7 +93,7 @@ export const TeamMemberModal: React.FC<TeamMemberModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="text-zinc-500 hover:text-black p-1 rounded-lg hover:bg-zinc-200 transition-colors cursor-pointer"
+            className="text-zinc-400 hover:text-black p-1 rounded-lg hover:bg-zinc-200 transition-colors cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -105,7 +105,7 @@ export const TeamMemberModal: React.FC<TeamMemberModalProps> = ({
           <div>
             <label
               htmlFor="team-name-input"
-              className="block text-xs font-bold text-zinc-800 mb-1"
+              className="block text-xs font-bold text-zinc-700 mb-1"
             >
               Name *
             </label>
@@ -116,7 +116,7 @@ export const TeamMemberModal: React.FC<TeamMemberModalProps> = ({
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="e.g. Arjun Menon"
-              className="w-full px-3 py-2 text-sm bg-white border border-zinc-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500 text-black placeholder-zinc-400 font-semibold"
+              className="w-full px-3 py-2 text-sm bg-zinc-50 border border-zinc-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500 focus:bg-white text-black placeholder-zinc-400 font-semibold"
             />
           </div>
 
@@ -124,13 +124,13 @@ export const TeamMemberModal: React.FC<TeamMemberModalProps> = ({
           <div>
             <label
               htmlFor="team-designation-input"
-              className="block text-xs font-bold text-zinc-800 mb-1"
+              className="block text-xs font-bold text-zinc-700 mb-1"
             >
               Designation *
             </label>
             <div className="relative">
               <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-zinc-400">
-                <Briefcase className="w-4 h-4 text-orange-600" />
+                <Briefcase className="w-4 h-4 text-orange-500" />
               </div>
               <input
                 id="team-designation-input"
@@ -139,7 +139,7 @@ export const TeamMemberModal: React.FC<TeamMemberModalProps> = ({
                 value={designation}
                 onChange={(e) => setDesignation(e.target.value)}
                 placeholder="e.g. Account Manager, Graphic Designer..."
-                className="w-full pl-9 pr-3 py-2 text-sm bg-white border border-zinc-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500 text-black placeholder-zinc-400 font-semibold"
+                className="w-full pl-9 pr-3 py-2 text-sm bg-zinc-50 border border-zinc-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500 focus:bg-white text-black placeholder-zinc-400 font-semibold"
               />
             </div>
             <div className="mt-2 flex flex-wrap gap-1.5">
@@ -150,8 +150,8 @@ export const TeamMemberModal: React.FC<TeamMemberModalProps> = ({
                   onClick={() => setDesignation(role)}
                   className={`text-[11px] px-2.5 py-1 rounded-md border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                     designation === role
-                      ? 'bg-orange-50 text-orange-900 border-orange-400 font-bold'
-                      : 'bg-zinc-50 text-zinc-700 border-zinc-200 hover:border-orange-300'
+                      ? 'bg-orange-50 text-orange-700 border-orange-300 font-bold'
+                      : 'bg-zinc-50 text-zinc-600 border-zinc-200 hover:border-orange-300'
                   }`}
                 >
                   {role}
@@ -165,13 +165,13 @@ export const TeamMemberModal: React.FC<TeamMemberModalProps> = ({
             <div>
               <label
                 htmlFor="team-contact-personal-input"
-                className="block text-xs font-bold text-zinc-800 mb-1"
+                className="block text-xs font-bold text-zinc-700 mb-1"
               >
                 Contact No. Personal *
               </label>
               <div className="relative">
                 <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-zinc-400">
-                  <Phone className="w-3.5 h-3.5 text-orange-600" />
+                  <Phone className="w-3.5 h-3.5 text-orange-500" />
                 </div>
                 <input
                   id="team-contact-personal-input"
@@ -180,7 +180,7 @@ export const TeamMemberModal: React.FC<TeamMemberModalProps> = ({
                   value={contactPersonal}
                   onChange={(e) => setContactPersonal(e.target.value)}
                   placeholder="e.g. +91 98765 43210"
-                  className="w-full pl-9 pr-3 py-2 text-sm bg-white border border-zinc-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500 text-black font-mono font-semibold placeholder-zinc-400"
+                  className="w-full pl-9 pr-3 py-2 text-sm bg-zinc-50 border border-zinc-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500 focus:bg-white text-black font-mono font-semibold placeholder-zinc-400"
                 />
               </div>
             </div>
@@ -188,13 +188,13 @@ export const TeamMemberModal: React.FC<TeamMemberModalProps> = ({
             <div>
               <label
                 htmlFor="team-contact-office-input"
-                className="block text-xs font-bold text-zinc-800 mb-1"
+                className="block text-xs font-bold text-zinc-700 mb-1"
               >
                 Contact No. Office
               </label>
               <div className="relative">
                 <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-zinc-400">
-                  <Building2 className="w-3.5 h-3.5 text-zinc-500" />
+                  <Building2 className="w-3.5 h-3.5 text-orange-500" />
                 </div>
                 <input
                   id="team-contact-office-input"
@@ -202,7 +202,7 @@ export const TeamMemberModal: React.FC<TeamMemberModalProps> = ({
                   value={contactOffice}
                   onChange={(e) => setContactOffice(e.target.value)}
                   placeholder="e.g. +91 80 4123 9000"
-                  className="w-full pl-9 pr-3 py-2 text-sm bg-white border border-zinc-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500 text-black font-mono font-semibold placeholder-zinc-400"
+                  className="w-full pl-9 pr-3 py-2 text-sm bg-zinc-50 border border-zinc-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500 focus:bg-white text-black font-mono font-semibold placeholder-zinc-400"
                 />
               </div>
             </div>
@@ -212,13 +212,13 @@ export const TeamMemberModal: React.FC<TeamMemberModalProps> = ({
           <div>
             <label
               htmlFor="team-mail-input"
-              className="block text-xs font-bold text-zinc-800 mb-1"
+              className="block text-xs font-bold text-zinc-700 mb-1"
             >
               Mail ID *
             </label>
             <div className="relative">
               <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-zinc-400">
-                <Mail className="w-4 h-4 text-orange-600" />
+                <Mail className="w-4 h-4 text-orange-500" />
               </div>
               <input
                 id="team-mail-input"
@@ -227,7 +227,7 @@ export const TeamMemberModal: React.FC<TeamMemberModalProps> = ({
                 value={mailId}
                 onChange={(e) => setMailId(e.target.value)}
                 placeholder="e.g. name@speakerbox.in"
-                className="w-full pl-9 pr-3 py-2 text-sm bg-white border border-zinc-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500 text-black placeholder-zinc-400 font-medium"
+                className="w-full pl-9 pr-3 py-2 text-sm bg-zinc-50 border border-zinc-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500 focus:bg-white text-black placeholder-zinc-400 font-medium"
               />
             </div>
           </div>
@@ -236,13 +236,13 @@ export const TeamMemberModal: React.FC<TeamMemberModalProps> = ({
           <div>
             <label
               htmlFor="team-address-input"
-              className="block text-xs font-bold text-zinc-800 mb-1"
+              className="block text-xs font-bold text-zinc-700 mb-1"
             >
               Address *
             </label>
             <div className="relative">
               <div className="absolute top-2.5 left-3 pointer-events-none text-zinc-400">
-                <MapPin className="w-4 h-4 text-orange-600" />
+                <MapPin className="w-4 h-4 text-orange-500" />
               </div>
               <textarea
                 id="team-address-input"
@@ -251,13 +251,13 @@ export const TeamMemberModal: React.FC<TeamMemberModalProps> = ({
                 value={address}
                 onChange={(e) => setAddress(e.target.value)}
                 placeholder="Street, Area, City, State, PIN Code"
-                className="w-full pl-9 pr-3 py-2 text-sm bg-white border border-zinc-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500 text-black placeholder-zinc-400 font-medium resize-none"
+                className="w-full pl-9 pr-3 py-2 text-sm bg-zinc-50 border border-zinc-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500 focus:bg-white text-black placeholder-zinc-400 font-medium resize-none"
               />
             </div>
           </div>
 
           {/* Actions */}
-          <div className="flex items-center justify-end gap-3 pt-3 border-t border-zinc-200">
+          <div className="flex items-center justify-end gap-3 pt-3 border-t border-zinc-100">
             <button
               type="button"
               onClick={onClose}

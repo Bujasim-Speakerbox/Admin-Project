@@ -116,17 +116,17 @@ export const ClientMovementModal: React.FC<ClientMovementModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
-      <div 
+      <div
         id="client-movement-modal"
         className="bg-white border border-zinc-200 rounded-2xl w-full max-w-lg shadow-2xl overflow-hidden transition-all my-8 animate-fadeIn"
       >
         {/* Modal Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-zinc-200 bg-zinc-50">
           <div className="flex items-center gap-2.5">
-            <div className={`w-9 h-9 rounded-xl flex items-center justify-center ${
+            <div className={`w-9 h-9 rounded-xl flex items-center justify-center border ${
               clientType === 'onboarded'
-                ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
-                : 'bg-pink-100 text-pink-800 border border-pink-200'
+                ? 'bg-emerald-50 text-emerald-600 border-emerald-200'
+                : 'bg-pink-50 text-pink-600 border-pink-200'
             }`}>
               {clientType === 'onboarded' ? (
                 <UserCheck className="w-5 h-5" />
@@ -147,7 +147,7 @@ export const ClientMovementModal: React.FC<ClientMovementModalProps> = ({
           </div>
           <button
             onClick={onClose}
-            className="text-zinc-500 hover:text-black p-1 rounded-lg hover:bg-zinc-200 transition-colors cursor-pointer"
+            className="text-zinc-400 hover:text-black p-1 rounded-lg hover:bg-zinc-200 transition-colors cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -157,7 +157,7 @@ export const ClientMovementModal: React.FC<ClientMovementModalProps> = ({
         <form onSubmit={handleSubmit} className="p-6 space-y-4 max-h-[80vh] overflow-y-auto">
           {/* Movement Type Toggle */}
           <div>
-            <label className="block text-xs font-bold text-black uppercase tracking-wider mb-2">
+            <label className="block text-xs font-bold text-zinc-700 uppercase tracking-wider mb-2">
               Client Movement Type *
             </label>
             <div className="grid grid-cols-2 gap-2 p-1 bg-zinc-100 rounded-xl border border-zinc-200">
@@ -193,14 +193,14 @@ export const ClientMovementModal: React.FC<ClientMovementModalProps> = ({
           {/* Quick select from existing projects */}
           {projects.length > 0 && (
             <div>
-              <label className="block text-xs font-bold text-black uppercase tracking-wider mb-1">
+              <label className="block text-xs font-bold text-zinc-700 uppercase tracking-wider mb-1">
                 Link to Existing Project (Optional)
               </label>
               <select
                 id="client-existing-project-select"
                 value={projectId}
                 onChange={(e) => handleSelectExistingProject(e.target.value)}
-                className="w-full px-3 py-2 text-sm bg-white border border-zinc-300 rounded-lg text-black font-semibold focus:outline-none focus:ring-2 focus:ring-orange-500 cursor-pointer"
+                className="w-full px-3 py-2 text-sm bg-zinc-50 border border-zinc-300 rounded-lg text-black font-semibold focus:outline-none focus:ring-2 focus:ring-orange-500 focus:bg-white cursor-pointer"
               >
                 <option value="">-- Choose existing project or type below --</option>
                 {projects.map((p) => (
@@ -214,7 +214,7 @@ export const ClientMovementModal: React.FC<ClientMovementModalProps> = ({
 
           {/* Project / Client Name */}
           <div>
-            <label className="block text-xs font-bold text-black uppercase tracking-wider mb-1">
+            <label className="block text-xs font-bold text-zinc-700 uppercase tracking-wider mb-1">
               Project / Client Name *
             </label>
             <input
@@ -224,14 +224,14 @@ export const ClientMovementModal: React.FC<ClientMovementModalProps> = ({
               value={projectName}
               onChange={(e) => setProjectName(e.target.value)}
               placeholder="e.g. Velvet & Vine, Aura Skin Lab..."
-              className="w-full px-3 py-2 text-sm bg-white border border-zinc-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500 text-black placeholder-zinc-400 font-semibold"
+              className="w-full px-3 py-2 text-sm bg-zinc-50 border border-zinc-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500 focus:bg-white text-black placeholder-zinc-400 font-semibold"
             />
           </div>
 
           {/* ONBOARDED CLIENT FIELD: Project Engagement Type */}
           {clientType === 'onboarded' && (
-            <div className="p-3 bg-emerald-50/60 border border-emerald-200 rounded-xl">
-              <label className="block text-xs font-bold text-emerald-900 uppercase tracking-wider mb-1.5">
+            <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl">
+              <label className="block text-xs font-bold text-emerald-800 uppercase tracking-wider mb-1.5">
                 Project Engagement Type
               </label>
               <select
@@ -247,9 +247,9 @@ export const ClientMovementModal: React.FC<ClientMovementModalProps> = ({
 
           {/* EXIT CLIENT FIELD: Reason for Exit */}
           {clientType === 'exit' && (
-            <div className="p-3.5 bg-pink-50/70 border border-pink-200 rounded-xl space-y-2.5">
+            <div className="p-3.5 bg-pink-50 border border-pink-200 rounded-xl space-y-2.5">
               <div className="flex items-center justify-between">
-                <label className="block text-xs font-bold text-pink-900 uppercase tracking-wider">
+                <label className="block text-xs font-bold text-pink-800 uppercase tracking-wider">
                   Reason for Exit *
                 </label>
                 <span className="text-[10px] text-pink-700 font-bold flex items-center gap-1">
@@ -263,10 +263,10 @@ export const ClientMovementModal: React.FC<ClientMovementModalProps> = ({
                 value={exitReason}
                 onChange={(e) => setExitReason(e.target.value)}
                 placeholder="e.g. Campaign duration completed; client satisfied with ROI / In-house team hired..."
-                className="w-full px-3 py-2 text-sm bg-white border border-pink-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-pink-500 text-black placeholder-zinc-400 font-medium resize-none"
+                className="w-full px-3 py-2 text-sm bg-white border border-pink-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-pink-500 text-black placeholder-zinc-400 font-medium resize-none"
               />
               <div>
-                <p className="text-[10px] text-zinc-500 mb-1.5 font-bold uppercase">Common Reasons:</p>
+                <p className="text-[10px] text-pink-700 mb-1.5 font-bold uppercase">Common Reasons:</p>
                 <div className="flex flex-wrap gap-1.5">
                   {EXIT_REASON_SUGGESTIONS.slice(0, 5).map((reason) => (
                     <button
@@ -276,7 +276,7 @@ export const ClientMovementModal: React.FC<ClientMovementModalProps> = ({
                       className={`text-[10px] px-2 py-0.5 rounded-md border transition-colors text-left cursor-pointer ${
                         exitReason === reason
                           ? 'bg-pink-600 text-white border-pink-600 font-bold'
-                          : 'bg-white text-zinc-700 border-zinc-300 hover:border-pink-400'
+                          : 'bg-white text-zinc-700 border-pink-200 hover:border-pink-400'
                       }`}
                     >
                       {reason}
@@ -290,7 +290,7 @@ export const ClientMovementModal: React.FC<ClientMovementModalProps> = ({
           {/* Date & Month Selection */}
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-bold text-black uppercase tracking-wider mb-1">
+              <label className="block text-xs font-bold text-zinc-700 uppercase tracking-wider mb-1">
                 Month (YYYY-MM) *
               </label>
               <input
@@ -304,11 +304,11 @@ export const ClientMovementModal: React.FC<ClientMovementModalProps> = ({
                     setDate(`${e.target.value}-01`);
                   }
                 }}
-                className="w-full px-3 py-2 text-sm bg-white border border-zinc-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500 text-black font-semibold"
+                className="w-full px-3 py-2 text-sm bg-zinc-50 border border-zinc-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500 focus:bg-white text-black font-semibold"
               />
             </div>
             <div>
-              <label className="block text-xs font-bold text-black uppercase tracking-wider mb-1">
+              <label className="block text-xs font-bold text-zinc-700 uppercase tracking-wider mb-1">
                 Exact Date *
               </label>
               <input
@@ -317,21 +317,21 @@ export const ClientMovementModal: React.FC<ClientMovementModalProps> = ({
                 required
                 value={date}
                 onChange={(e) => handleDateChange(e.target.value)}
-                className="w-full px-3 py-2 text-sm bg-white border border-zinc-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500 text-black font-semibold"
+                className="w-full px-3 py-2 text-sm bg-zinc-50 border border-zinc-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500 focus:bg-white text-black font-semibold"
               />
             </div>
           </div>
 
           {/* Assigned Admin */}
           <div>
-            <label className="block text-xs font-bold text-black uppercase tracking-wider mb-1">
+            <label className="block text-xs font-bold text-zinc-700 uppercase tracking-wider mb-1">
               Account Admin in Charge
             </label>
             <select
               id="client-admin-select"
               value={adminId}
               onChange={(e) => setAdminId(e.target.value)}
-              className="w-full px-3 py-2 text-sm bg-white border border-zinc-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500 text-black font-semibold cursor-pointer"
+              className="w-full px-3 py-2 text-sm bg-zinc-50 border border-zinc-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500 focus:bg-white text-black font-semibold cursor-pointer"
             >
               <option value="">-- No specific admin --</option>
               {admins.map((admin) => (
@@ -344,7 +344,7 @@ export const ClientMovementModal: React.FC<ClientMovementModalProps> = ({
 
           {/* Additional Notes */}
           <div>
-            <label className="block text-xs font-bold text-black uppercase tracking-wider mb-1">
+            <label className="block text-xs font-bold text-zinc-700 uppercase tracking-wider mb-1">
               Internal Notes / Handoff Details (Optional)
             </label>
             <textarea
@@ -353,12 +353,12 @@ export const ClientMovementModal: React.FC<ClientMovementModalProps> = ({
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder="Contract terms, deliverables, follow-up schedule, or team notes..."
-              className="w-full px-3 py-2 text-sm bg-white border border-zinc-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500 text-black placeholder-zinc-400 font-medium resize-none"
+              className="w-full px-3 py-2 text-sm bg-zinc-50 border border-zinc-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500 focus:bg-white text-black placeholder-zinc-400 font-medium resize-none"
             />
           </div>
 
           {/* Submit Actions */}
-          <div className="flex items-center justify-end gap-3 pt-3 border-t border-zinc-200">
+          <div className="flex items-center justify-end gap-3 pt-3 border-t border-zinc-100">
             <button
               type="button"
               onClick={onClose}
@@ -369,7 +369,7 @@ export const ClientMovementModal: React.FC<ClientMovementModalProps> = ({
             <button
               id="save-client-movement-btn"
               type="submit"
-              className={`px-5 py-2 text-xs font-bold text-white rounded-lg transition-all shadow-sm flex items-center gap-1.5 cursor-pointer ${
+              className={`px-5 py-2 text-xs font-bold rounded-lg transition-all shadow-sm flex items-center gap-1.5 cursor-pointer text-white ${
                 clientType === 'onboarded'
                   ? 'bg-emerald-600 hover:bg-emerald-700'
                   : 'bg-pink-600 hover:bg-pink-700'

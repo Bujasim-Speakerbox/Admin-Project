@@ -136,14 +136,14 @@ export const GoogleSheetsModal: React.FC<GoogleSheetsModalProps> = ({
         {/* Header */}
         <div className="px-6 py-4 border-b border-zinc-200 bg-zinc-50 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-700">
+            <div className="w-9 h-9 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-600">
               <FileSpreadsheet className="w-5 h-5" />
             </div>
             <div>
               <h3 className="text-base font-black text-black">
                 Google Sheet Sync (No Google Login Needed)
               </h3>
-              <p className="text-xs font-medium text-zinc-600">
+              <p className="text-xs font-medium text-zinc-500">
                 Connect your Google Sheet via Apps Script Web App URL &amp; preset passcode
               </p>
             </div>
@@ -152,21 +152,21 @@ export const GoogleSheetsModal: React.FC<GoogleSheetsModalProps> = ({
             id="close-sheets-modal-btn"
             type="button"
             onClick={onClose}
-            className="text-zinc-500 hover:text-black p-1.5 rounded-lg hover:bg-zinc-200 transition-colors cursor-pointer"
+            className="text-zinc-400 hover:text-black p-1.5 rounded-lg hover:bg-zinc-200 transition-colors cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {/* Modal Sub-Tabs */}
-        <div className="px-6 border-b border-zinc-200 bg-white flex items-center gap-6 overflow-x-auto">
+        <div className="px-6 border-b border-zinc-200 bg-zinc-50 flex items-center gap-6 overflow-x-auto">
           <button
             type="button"
             onClick={() => setActiveModalTab('connect')}
             className={`py-3 text-xs font-bold border-b-2 transition-colors cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
               activeModalTab === 'connect'
-                ? 'border-orange-500 text-orange-600'
-                : 'border-transparent text-zinc-600 hover:text-black'
+                ? 'border-emerald-600 text-emerald-700'
+                : 'border-transparent text-zinc-500 hover:text-black'
             }`}
           >
             <Link2 className="w-3.5 h-3.5" />
@@ -177,8 +177,8 @@ export const GoogleSheetsModal: React.FC<GoogleSheetsModalProps> = ({
             onClick={() => setActiveModalTab('webapp_code')}
             className={`py-3 text-xs font-bold border-b-2 transition-colors cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
               activeModalTab === 'webapp_code'
-                ? 'border-orange-500 text-orange-600'
-                : 'border-transparent text-zinc-600 hover:text-black'
+                ? 'border-emerald-600 text-emerald-700'
+                : 'border-transparent text-zinc-500 hover:text-black'
             }`}
           >
             <Code2 className="w-3.5 h-3.5" />
@@ -189,8 +189,8 @@ export const GoogleSheetsModal: React.FC<GoogleSheetsModalProps> = ({
             onClick={() => setActiveModalTab('full_code')}
             className={`py-3 text-xs font-bold border-b-2 transition-colors cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
               activeModalTab === 'full_code'
-                ? 'border-orange-500 text-orange-600'
-                : 'border-transparent text-zinc-600 hover:text-black'
+                ? 'border-emerald-600 text-emerald-700'
+                : 'border-transparent text-zinc-500 hover:text-black'
             }`}
           >
             <FileSpreadsheet className="w-3.5 h-3.5" />
@@ -203,7 +203,7 @@ export const GoogleSheetsModal: React.FC<GoogleSheetsModalProps> = ({
           {activeModalTab === 'connect' && (
             <>
               {errorMsg && (
-                <div className="p-3 rounded-xl bg-pink-50 border border-pink-200 flex items-center gap-2 text-xs text-pink-800 font-semibold">
+                <div className="p-3 rounded-xl bg-pink-50 border border-pink-200 flex items-center gap-2 text-xs text-pink-700 font-semibold">
                   <AlertCircle className="w-4 h-4 text-pink-600 shrink-0" />
                   <span>{errorMsg}</span>
                 </div>
@@ -214,7 +214,7 @@ export const GoogleSheetsModal: React.FC<GoogleSheetsModalProps> = ({
                 <div
                   className={`p-4 rounded-2xl border space-y-3 ${
                     sheetStatus === 'needs_setup'
-                      ? 'bg-amber-50/80 border-amber-300'
+                      ? 'bg-amber-50 border-amber-300'
                       : 'bg-emerald-50/70 border-emerald-200'
                   }`}
                 >
@@ -225,7 +225,7 @@ export const GoogleSheetsModal: React.FC<GoogleSheetsModalProps> = ({
                           {spreadsheetTitle || 'Connected Google Sheet'}
                         </span>
                         {sheetStatus === 'connected' && (
-                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300">
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700 border border-emerald-300">
                             Synced Live
                           </span>
                         )}
@@ -235,7 +235,7 @@ export const GoogleSheetsModal: React.FC<GoogleSheetsModalProps> = ({
                           </span>
                         )}
                       </div>
-                      <p className="text-[11px] font-mono text-zinc-600 mt-0.5 break-all">
+                      <p className="text-[11px] font-mono text-zinc-500 mt-0.5 break-all">
                         {webAppUrl}
                       </p>
                       {lastSyncedAt && (
@@ -251,7 +251,7 @@ export const GoogleSheetsModal: React.FC<GoogleSheetsModalProps> = ({
                           href={spreadsheetUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-bold text-zinc-800 bg-white hover:bg-zinc-100 border border-zinc-300 rounded-xl transition-colors"
+                          className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-bold text-zinc-700 hover:text-black bg-white hover:bg-zinc-50 border border-zinc-300 rounded-xl transition-colors"
                         >
                           <ExternalLink className="w-3.5 h-3.5" />
                           <span>Open Sheet</span>
@@ -261,7 +261,7 @@ export const GoogleSheetsModal: React.FC<GoogleSheetsModalProps> = ({
                         type="button"
                         onClick={handleRefreshClick}
                         disabled={isRefreshing}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-bold text-emerald-800 bg-white hover:bg-emerald-50 border border-emerald-300 rounded-xl transition-colors cursor-pointer disabled:opacity-60"
+                        className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-bold text-emerald-700 bg-white hover:bg-emerald-50 border border-emerald-300 rounded-xl transition-colors cursor-pointer disabled:opacity-60"
                       >
                         <RefreshCw
                           className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin' : ''}`}
@@ -271,7 +271,7 @@ export const GoogleSheetsModal: React.FC<GoogleSheetsModalProps> = ({
                       <button
                         type="button"
                         onClick={onDisconnectSheet}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-bold text-zinc-700 bg-white hover:bg-zinc-100 border border-zinc-300 rounded-xl transition-colors cursor-pointer"
+                        className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-bold text-zinc-700 hover:text-black bg-white hover:bg-zinc-50 border border-zinc-300 rounded-xl transition-colors cursor-pointer"
                       >
                         <Unlink className="w-3.5 h-3.5" />
                         <span>Disconnect</span>
@@ -281,9 +281,9 @@ export const GoogleSheetsModal: React.FC<GoogleSheetsModalProps> = ({
 
                   {missingTabs.length > 0 && (
                     <div className="p-3 rounded-xl bg-white border border-amber-300 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                      <div className="text-xs text-amber-900">
+                      <div className="text-xs text-black">
                         <p className="font-bold">Missing Sheet Tabs Detected</p>
-                        <p className="text-[11px] text-zinc-600">
+                        <p className="text-[11px] text-zinc-500">
                           Missing: <span className="font-mono font-semibold">{missingTabs.join(', ')}</span>
                         </p>
                       </div>
@@ -291,7 +291,7 @@ export const GoogleSheetsModal: React.FC<GoogleSheetsModalProps> = ({
                         type="button"
                         onClick={handlePushClick}
                         disabled={isPushing}
-                        className="px-3.5 py-2 text-xs font-bold text-white bg-orange-600 hover:bg-orange-700 rounded-xl transition-colors cursor-pointer shrink-0 disabled:opacity-60"
+                        className="px-3.5 py-2 text-xs font-bold text-white bg-gradient-to-r from-orange-500 to-orange-600 hover:from-orange-600 hover:to-orange-700 rounded-xl transition-colors cursor-pointer shrink-0 disabled:opacity-60"
                       >
                         {isPushing ? 'Creating...' : 'Create Missing Sheet Tabs'}
                       </button>
@@ -299,8 +299,8 @@ export const GoogleSheetsModal: React.FC<GoogleSheetsModalProps> = ({
                   )}
 
                   {missingTabs.length === 0 && (
-                    <div className="pt-2 border-t border-emerald-200/70 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                      <p className="text-[11px] text-zinc-700">
+                    <div className="pt-2 border-t border-emerald-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                      <p className="text-[11px] text-zinc-600">
                         Edits save automatically to your Sheet (including your Admin Passcode in Settings).
                       </p>
                       <div className="flex items-center gap-2 flex-wrap">
@@ -311,7 +311,7 @@ export const GoogleSheetsModal: React.FC<GoogleSheetsModalProps> = ({
                             onClose();
                             onClearAllData();
                           }}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-pink-700 bg-white hover:bg-pink-50 border border-pink-300 rounded-xl transition-colors cursor-pointer shrink-0"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-pink-700 bg-pink-50 hover:bg-pink-100 border border-pink-200 rounded-xl transition-colors cursor-pointer shrink-0"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                           <span>Clear Sheet &amp; App Data</span>
@@ -320,7 +320,7 @@ export const GoogleSheetsModal: React.FC<GoogleSheetsModalProps> = ({
                           type="button"
                           onClick={handlePushClick}
                           disabled={isPushing}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-orange-700 bg-white hover:bg-orange-50 border border-orange-300 rounded-xl transition-colors cursor-pointer shrink-0 disabled:opacity-60"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl transition-colors cursor-pointer shrink-0 disabled:opacity-60"
                         >
                           {isPushing ? (
                             <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -340,7 +340,7 @@ export const GoogleSheetsModal: React.FC<GoogleSheetsModalProps> = ({
                 <h4 className="text-xs font-black text-black">
                   Paste Deployed Apps Script Web App URL
                 </h4>
-                <p className="text-[11px] text-zinc-600 leading-relaxed">
+                <p className="text-[11px] text-zinc-500 leading-relaxed">
                   After deploying your Google Sheet&apos;s Apps Script as a Web App (<strong>Execute as: Me</strong>, <strong>Who has access: Anyone</strong>), paste the <span className="font-mono text-black">/exec</span> URL below. No Google Sign-In is needed on this app.
                 </p>
                 <form onSubmit={handleConnectSubmit} className="flex flex-col sm:flex-row gap-2">
@@ -371,12 +371,12 @@ export const GoogleSheetsModal: React.FC<GoogleSheetsModalProps> = ({
                 </form>
               </div>
 
-              <div className="p-4 rounded-2xl bg-orange-50/80 border border-orange-200 text-xs text-zinc-700 space-y-1.5">
+              <div className="p-4 rounded-2xl bg-orange-50/70 border border-orange-200 text-xs text-black space-y-1.5">
                 <p className="font-black text-black">
                   Already created the sheet and ran setupAdminProjectManagerSheet?
                 </p>
-                <p className="text-[11px] leading-relaxed">
-                  Open the <strong>Next Step: Web App Code (.gs)</strong> tab above, paste that short snippet at the bottom of your existing <span className="font-mono">Code.gs</span>, click <strong>Deploy → New deployment → Web app</strong> (Access: Anyone), and paste the generated URL above!
+                <p className="text-[11px] text-zinc-600 leading-relaxed">
+                  Open the <strong>Next Step: Web App Code (.gs)</strong> tab above, paste that short snippet at the bottom of your existing <span className="font-mono text-black">Code.gs</span>, click <strong>Deploy → New deployment → Web app</strong> (Access: Anyone), and paste the generated URL above!
                 </p>
               </div>
             </>
@@ -384,41 +384,41 @@ export const GoogleSheetsModal: React.FC<GoogleSheetsModalProps> = ({
 
           {activeModalTab === 'webapp_code' && (
             <div className="space-y-4">
-              <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 space-y-2">
+              <div className="p-4 rounded-2xl bg-emerald-50/70 border border-emerald-200 space-y-2">
                 <h4 className="text-xs font-black text-black">
                   Since you already ran the table script — here is what to do next:
                 </h4>
-                <ol className="text-xs text-zinc-700 space-y-1.5 list-decimal list-inside leading-relaxed">
+                <ol className="text-xs text-zinc-600 space-y-1.5 list-decimal list-inside leading-relaxed">
                   <li>
-                    In your Google Sheet, open <strong>Extensions → Apps Script</strong>.
+                    In your Google Sheet, open <strong className="text-black">Extensions → Apps Script</strong>.
                   </li>
                   <li>
-                    Paste the code below at the <strong>bottom</strong> of your existing{' '}
+                    Paste the code below at the <strong className="text-black">bottom</strong> of your existing{' '}
                     <span className="font-mono font-semibold text-black">Code.gs</span> (or also add{' '}
-                    <span className="font-mono">['adminUsername', 'bujasim@speakerbox']</span> to your{' '}
-                    <span className="font-mono">Settings</span> tab) and click <strong>Save</strong>.
+                    <span className="font-mono text-black">[&apos;adminUsername&apos;, &apos;bujasim@speakerbox&apos;]</span> to your{' '}
+                    <span className="font-mono text-black">Settings</span> tab) and click <strong className="text-black">Save</strong>.
                   </li>
                   <li>
-                    Click <strong>Deploy → New deployment</strong>, choose gear icon → <strong>Web app</strong>.
+                    Click <strong className="text-black">Deploy → New deployment</strong>, choose gear icon → <strong className="text-black">Web app</strong>.
                   </li>
                   <li>
-                    Set <strong>Execute as: Me</strong> and <strong>Who has access: Anyone</strong>, click <strong>Deploy</strong>.
+                    Set <strong className="text-black">Execute as: Me</strong> and <strong className="text-black">Who has access: Anyone</strong>, click <strong className="text-black">Deploy</strong>.
                   </li>
                   <li>
-                    Copy the Web App URL (<span className="font-mono">.../exec</span>) and paste it into the{' '}
-                    <strong>Connect Web App URL</strong> tab here.
+                    Copy the Web App URL (<span className="font-mono text-black">.../exec</span>) and paste it into the{' '}
+                    <strong className="text-black">Connect Web App URL</strong> tab here.
                   </li>
                 </ol>
               </div>
 
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-zinc-700">
+                <span className="text-xs font-bold text-black">
                   Web App Sync Snippet (doGet + doPost)
                 </span>
                 <button
                   type="button"
                   onClick={() => handleCopy(webAppSnippet, 'snippet')}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold text-white bg-zinc-900 hover:bg-orange-600 rounded-xl transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold text-white bg-zinc-900 hover:bg-black rounded-xl transition-colors cursor-pointer"
                 >
                   {copiedKey === 'snippet' ? (
                     <>
@@ -443,13 +443,13 @@ export const GoogleSheetsModal: React.FC<GoogleSheetsModalProps> = ({
           {activeModalTab === 'full_code' && (
             <div className="space-y-4">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-zinc-700">
+                <span className="text-xs font-bold text-black">
                   Complete Code.gs (Empty Tables + Clear Helper + Web App Sync)
                 </span>
                 <button
                   type="button"
                   onClick={() => handleCopy(fullAppsScriptCode, 'full')}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold text-white bg-zinc-900 hover:bg-orange-600 rounded-xl transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold text-white bg-zinc-900 hover:bg-black rounded-xl transition-colors cursor-pointer"
                 >
                   {copiedKey === 'full' ? (
                     <>

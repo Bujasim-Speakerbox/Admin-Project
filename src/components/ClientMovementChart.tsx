@@ -127,10 +127,10 @@ export const ClientMovementChart: React.FC<ClientMovementChartProps> = ({
       className="bg-white border border-zinc-200 rounded-2xl p-5 sm:p-6 shadow-xs"
     >
       {/* Chart Header */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-zinc-200">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-zinc-100">
         <div>
           <div className="flex items-center gap-2">
-            <BarChart3 className="w-4 h-4 text-orange-600 shrink-0" />
+            <BarChart3 className="w-4 h-4 text-orange-500 shrink-0" />
             <h3 className="text-base font-black text-black tracking-tight">
               Monthly Onboarding vs Exit Analysis
             </h3>
@@ -145,7 +145,7 @@ export const ClientMovementChart: React.FC<ClientMovementChartProps> = ({
           {monthlyData.length > 0 && (
             <div className="flex flex-wrap items-center gap-3 text-xs text-zinc-700 tabular-nums">
               <div className="flex items-center gap-1.5 font-semibold">
-                <span className="w-2.5 h-2.5 rounded-xs bg-emerald-600 inline-block" />
+                <span className="w-2.5 h-2.5 rounded-xs bg-emerald-500 inline-block" />
                 <span>Onboarded</span>
                 <span className="text-zinc-400">·</span>
                 <span className="text-emerald-700 font-bold">
@@ -153,7 +153,7 @@ export const ClientMovementChart: React.FC<ClientMovementChartProps> = ({
                 </span>
               </div>
               <div className="flex items-center gap-1.5 font-semibold">
-                <span className="w-2.5 h-2.5 rounded-xs bg-pink-600 inline-block" />
+                <span className="w-2.5 h-2.5 rounded-xs bg-pink-500 inline-block" />
                 <span>Exits</span>
                 <span className="text-zinc-400">·</span>
                 <span className="text-pink-700 font-bold">
@@ -195,7 +195,7 @@ export const ClientMovementChart: React.FC<ClientMovementChartProps> = ({
 
       {/* Empty State */}
       {monthlyData.length === 0 ? (
-        <div className="py-10 px-4 mt-4 rounded-xl border border-dashed border-zinc-300 bg-zinc-50/70 text-center">
+        <div className="py-10 px-4 mt-4 rounded-xl border border-dashed border-zinc-300 bg-zinc-50 text-center">
           <BarChart3 className="w-8 h-8 text-zinc-400 mx-auto mb-2" />
           <h4 className="text-sm font-bold text-black">No Monthly Movement Data Yet</h4>
           <p className="text-xs text-zinc-500 max-w-md mx-auto mt-1">
@@ -218,7 +218,7 @@ export const ClientMovementChart: React.FC<ClientMovementChartProps> = ({
           <div className="overflow-x-auto pb-2">
             <div className="min-w-full inline-flex items-stretch gap-3">
               {/* Y-Axis Labels */}
-              <div className="flex flex-col justify-between h-[210px] pr-2 text-[11px] font-mono tabular-nums text-zinc-500 select-none shrink-0 text-right pb-[1px]">
+              <div className="flex flex-col justify-between h-[210px] pr-2 text-[11px] font-mono tabular-nums text-zinc-400 select-none shrink-0 text-right pb-[1px]">
                 {yTicks.map((tick) => (
                   <span key={tick} className="leading-none -translate-y-1">
                     {tick}
@@ -236,7 +236,7 @@ export const ClientMovementChart: React.FC<ClientMovementChartProps> = ({
                       className={`w-full border-b ${
                         tick === 0
                           ? 'border-zinc-300'
-                          : 'border-dashed border-zinc-200/90'
+                          : 'border-dashed border-zinc-200'
                       }`}
                     />
                   ))}
@@ -257,7 +257,7 @@ export const ClientMovementChart: React.FC<ClientMovementChartProps> = ({
                       >
                         {/* Interactive Hover Tooltip */}
                         {isHovered && (
-                          <div className="absolute -top-2 -translate-y-full z-30 w-44 p-2.5 rounded-xl bg-zinc-900 text-white shadow-lg text-[11px] pointer-events-none">
+                          <div className="absolute -top-2 -translate-y-full z-30 w-44 p-2.5 rounded-xl bg-zinc-900 text-white shadow-lg text-[11px] pointer-events-none border border-zinc-700">
                             <p className="font-bold text-white border-b border-zinc-700 pb-1 mb-1.5">
                               {item.fullLabel}
                             </p>
@@ -305,7 +305,7 @@ export const ClientMovementChart: React.FC<ClientMovementChartProps> = ({
                           title={`Click to ${isSelected ? 'show all months' : `filter ${item.fullLabel}`}`}
                           className={`w-full flex flex-col items-center rounded-xl transition-colors cursor-pointer px-1.5 pt-1 pb-2 ${
                             isSelected
-                              ? 'bg-orange-50/80 ring-1 ring-orange-400'
+                              ? 'bg-orange-50/70 ring-1 ring-orange-300'
                               : 'hover:bg-zinc-50'
                           }`}
                         >
@@ -319,7 +319,7 @@ export const ClientMovementChart: React.FC<ClientMovementChartProps> = ({
                               <div
                                 className={`w-full rounded-t-md transition-all duration-200 ${
                                   item.onboarded > 0
-                                    ? 'bg-emerald-600 hover:bg-emerald-500'
+                                    ? 'bg-emerald-500 hover:bg-emerald-600'
                                     : 'bg-zinc-200'
                                 }`}
                                 style={{
@@ -339,7 +339,7 @@ export const ClientMovementChart: React.FC<ClientMovementChartProps> = ({
                               <div
                                 className={`w-full rounded-t-md transition-all duration-200 ${
                                   item.exit > 0
-                                    ? 'bg-pink-600 hover:bg-pink-500'
+                                    ? 'bg-pink-500 hover:bg-pink-600'
                                     : 'bg-zinc-200'
                                 }`}
                                 style={{
@@ -354,7 +354,7 @@ export const ClientMovementChart: React.FC<ClientMovementChartProps> = ({
                           <div className="mt-2.5 text-center w-full">
                             <p
                               className={`text-xs font-bold truncate ${
-                                isSelected ? 'text-orange-700' : 'text-black'
+                                isSelected ? 'text-orange-600' : 'text-black'
                               }`}
                             >
                               {item.shortLabel}
@@ -428,7 +428,7 @@ export const ClientMovementChart: React.FC<ClientMovementChartProps> = ({
                       }
                       className={`relative z-10 flex-1 min-w-[74px] max-w-[120px] flex flex-col items-center rounded-xl px-1.5 transition-colors cursor-pointer ${
                         isSelected
-                          ? 'bg-orange-50/70 ring-1 ring-orange-400'
+                          ? 'bg-orange-50/70 ring-1 ring-orange-300'
                           : 'hover:bg-zinc-50'
                       }`}
                     >
@@ -440,13 +440,13 @@ export const ClientMovementChart: React.FC<ClientMovementChartProps> = ({
                               +{item.net}
                             </span>
                             <div
-                              className="w-8 sm:w-10 rounded-t-md bg-emerald-600"
+                              className="w-8 sm:w-10 rounded-t-md bg-emerald-500"
                               style={{ height: `max(10px, ${pct}%)` }}
                             />
                           </>
                         )}
                         {item.net === 0 && (
-                          <span className="text-[10px] font-bold tabular-nums text-zinc-500 mb-1.5">
+                          <span className="text-[10px] font-bold tabular-nums text-zinc-400 mb-1.5">
                             0
                           </span>
                         )}
@@ -457,7 +457,7 @@ export const ClientMovementChart: React.FC<ClientMovementChartProps> = ({
                         {item.net < 0 && (
                           <>
                             <div
-                              className="w-8 sm:w-10 rounded-b-md bg-pink-600"
+                              className="w-8 sm:w-10 rounded-b-md bg-pink-500"
                               style={{ height: `max(10px, ${pct}%)` }}
                             />
                             <span className="text-[11px] font-bold tabular-nums text-pink-700 mt-1">
@@ -470,7 +470,7 @@ export const ClientMovementChart: React.FC<ClientMovementChartProps> = ({
                       {/* Month Label */}
                       <span
                         className={`text-[11px] font-bold mt-1 pb-1 truncate ${
-                          isSelected ? 'text-orange-700' : 'text-zinc-800'
+                          isSelected ? 'text-orange-600' : 'text-black'
                         }`}
                       >
                         {item.shortLabel}

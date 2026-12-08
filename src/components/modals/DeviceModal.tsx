@@ -121,7 +121,7 @@ export const DeviceModal: React.FC<DeviceModalProps> = ({
           </div>
           <button
             onClick={onClose}
-            className="text-zinc-500 hover:text-black p-1 rounded-lg hover:bg-zinc-200 transition-colors cursor-pointer"
+            className="text-zinc-400 hover:text-black p-1 rounded-lg hover:bg-zinc-200 transition-colors cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -131,14 +131,14 @@ export const DeviceModal: React.FC<DeviceModalProps> = ({
         <form onSubmit={handleSubmit} className="p-6 space-y-4 max-h-[80vh] overflow-y-auto">
           {/* Admin Selection */}
           <div>
-            <label className="block text-xs font-bold text-black uppercase tracking-wider mb-1">
+            <label className="block text-xs font-bold text-zinc-700 uppercase tracking-wider mb-1">
               Admin Name
             </label>
             <select
               id="device-admin-select"
               value={adminId}
               onChange={(e) => setAdminId(e.target.value)}
-              className="w-full px-3 py-2 text-sm bg-white border border-zinc-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500 text-black font-semibold cursor-pointer"
+              className="w-full px-3 py-2 text-sm bg-zinc-50 border border-zinc-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500 focus:bg-white text-black font-semibold cursor-pointer"
             >
               {admins.length === 0 && (
                 <option value="" className="bg-white text-zinc-500">
@@ -155,7 +155,7 @@ export const DeviceModal: React.FC<DeviceModalProps> = ({
 
           {/* Device Name */}
           <div>
-            <label className="block text-xs font-bold text-black uppercase tracking-wider mb-1">
+            <label className="block text-xs font-bold text-zinc-700 uppercase tracking-wider mb-1">
               Device Name *
             </label>
             <input
@@ -165,7 +165,7 @@ export const DeviceModal: React.FC<DeviceModalProps> = ({
               value={deviceName}
               onChange={(e) => setDeviceName(e.target.value)}
               placeholder="e.g. iPhone 15 Pro Max 256GB, Samsung S24 Ultra..."
-              className="w-full px-3 py-2 text-sm bg-white border border-zinc-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500 text-black placeholder-zinc-400 font-semibold"
+              className="w-full px-3 py-2 text-sm bg-zinc-50 border border-zinc-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500 focus:bg-white text-black placeholder-zinc-400 font-semibold"
             />
             {/* Quick Suggestions */}
             <div className="mt-2">
@@ -183,8 +183,8 @@ export const DeviceModal: React.FC<DeviceModalProps> = ({
                     }}
                     className={`text-[10px] px-2 py-0.5 rounded-md border transition-colors cursor-pointer ${
                       deviceName === dev
-                        ? 'bg-orange-50 text-orange-950 border-orange-500 font-bold'
-                        : 'bg-zinc-50 text-zinc-700 border-zinc-300 hover:border-orange-400'
+                        ? 'bg-orange-50 text-orange-700 border-orange-300 font-bold'
+                        : 'bg-zinc-50 text-zinc-600 border-zinc-200 hover:border-orange-300'
                     }`}
                   >
                     {dev}
@@ -196,12 +196,12 @@ export const DeviceModal: React.FC<DeviceModalProps> = ({
 
           {/* SIM Number */}
           <div>
-            <label className="block text-xs font-bold text-black uppercase tracking-wider mb-1">
+            <label className="block text-xs font-bold text-zinc-700 uppercase tracking-wider mb-1">
               SIM Number / Mobile Line *
             </label>
             <div className="relative">
               <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-zinc-400">
-                <Hash className="w-4 h-4 text-orange-600" />
+                <Hash className="w-4 h-4 text-orange-500" />
               </div>
               <input
                 id="device-sim-input"
@@ -210,7 +210,7 @@ export const DeviceModal: React.FC<DeviceModalProps> = ({
                 value={simNumber}
                 onChange={(e) => setSimNumber(e.target.value)}
                 placeholder="e.g. +91 98450 11201 or SIM ICCID"
-                className="w-full pl-9 pr-3 py-2 text-sm bg-white border border-zinc-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500 text-black font-mono font-bold"
+                className="w-full pl-9 pr-3 py-2 text-sm bg-zinc-50 border border-zinc-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500 focus:bg-white text-black font-mono font-bold"
               />
             </div>
           </div>
@@ -218,14 +218,14 @@ export const DeviceModal: React.FC<DeviceModalProps> = ({
           {/* Device Type & Carrier */}
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-bold text-black uppercase tracking-wider mb-1">
+              <label className="block text-xs font-bold text-zinc-700 uppercase tracking-wider mb-1">
                 Device Category
               </label>
               <select
                 id="device-type-select"
                 value={deviceType}
                 onChange={(e) => setDeviceType(e.target.value as DeviceType)}
-                className="w-full px-3 py-2 text-xs bg-white border border-zinc-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500 text-black font-semibold cursor-pointer"
+                className="w-full px-3 py-2 text-xs bg-zinc-50 border border-zinc-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500 focus:bg-white text-black font-semibold cursor-pointer"
               >
                 <option value="smartphone">Smartphone</option>
                 <option value="tablet">Tablet / iPad</option>
@@ -236,14 +236,14 @@ export const DeviceModal: React.FC<DeviceModalProps> = ({
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-black uppercase tracking-wider mb-1">
+              <label className="block text-xs font-bold text-zinc-700 uppercase tracking-wider mb-1">
                 Carrier / Network
               </label>
               <select
                 id="device-carrier-select"
                 value={carrier}
                 onChange={(e) => setCarrier(e.target.value)}
-                className="w-full px-3 py-2 text-xs bg-white border border-zinc-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500 text-black font-semibold cursor-pointer"
+                className="w-full px-3 py-2 text-xs bg-zinc-50 border border-zinc-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500 focus:bg-white text-black font-semibold cursor-pointer"
               >
                 {CARRIER_OPTIONS.map((c) => (
                   <option key={c} value={c}>
@@ -257,7 +257,7 @@ export const DeviceModal: React.FC<DeviceModalProps> = ({
           {/* Allocation Date & Status */}
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-bold text-black uppercase tracking-wider mb-1">
+              <label className="block text-xs font-bold text-zinc-700 uppercase tracking-wider mb-1">
                 Allocation Date *
               </label>
               <input
@@ -266,19 +266,19 @@ export const DeviceModal: React.FC<DeviceModalProps> = ({
                 required
                 value={allocatedDate}
                 onChange={(e) => setAllocatedDate(e.target.value)}
-                className="w-full px-3 py-2 text-sm bg-white border border-zinc-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500 text-black font-medium"
+                className="w-full px-3 py-2 text-sm bg-zinc-50 border border-zinc-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500 focus:bg-white text-black font-medium"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-black uppercase tracking-wider mb-1">
+              <label className="block text-xs font-bold text-zinc-700 uppercase tracking-wider mb-1">
                 Status
               </label>
               <select
                 id="device-status-select"
                 value={status}
                 onChange={(e) => setStatus(e.target.value as any)}
-                className="w-full px-3 py-2 text-sm bg-white border border-zinc-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500 text-black font-semibold cursor-pointer"
+                className="w-full px-3 py-2 text-sm bg-zinc-50 border border-zinc-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500 focus:bg-white text-black font-semibold cursor-pointer"
               >
                 <option value="Active">Active</option>
                 <option value="Spare">Spare / Standby</option>
@@ -290,7 +290,7 @@ export const DeviceModal: React.FC<DeviceModalProps> = ({
 
           {/* IMEI or Serial No. */}
           <div>
-            <label className="block text-xs font-bold text-black uppercase tracking-wider mb-1">
+            <label className="block text-xs font-bold text-zinc-700 uppercase tracking-wider mb-1">
               IMEI / Serial Number (Optional)
             </label>
             <input
@@ -299,13 +299,13 @@ export const DeviceModal: React.FC<DeviceModalProps> = ({
               value={imeiOrSerial}
               onChange={(e) => setImeiOrSerial(e.target.value)}
               placeholder="e.g. IMEI: 356891102938471 or Serial No."
-              className="w-full px-3 py-2 text-xs bg-white border border-zinc-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500 text-black font-mono placeholder-zinc-400"
+              className="w-full px-3 py-2 text-xs bg-zinc-50 border border-zinc-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500 focus:bg-white text-black font-mono placeholder-zinc-400"
             />
           </div>
 
           {/* Notes */}
           <div>
-            <label className="block text-xs font-bold text-black uppercase tracking-wider mb-1">
+            <label className="block text-xs font-bold text-zinc-700 uppercase tracking-wider mb-1">
               Handover Notes & Accessories (Optional)
             </label>
             <textarea
@@ -314,12 +314,12 @@ export const DeviceModal: React.FC<DeviceModalProps> = ({
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder="e.g. Case, 20W charger, tempered glass, AppleCare+ active..."
-              className="w-full px-3 py-2 text-sm bg-white border border-zinc-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500 text-black placeholder-zinc-400 font-medium resize-none"
+              className="w-full px-3 py-2 text-sm bg-zinc-50 border border-zinc-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500 focus:bg-white text-black placeholder-zinc-400 font-medium resize-none"
             />
           </div>
 
           {/* Actions */}
-          <div className="flex items-center justify-end gap-3 pt-3 border-t border-zinc-200">
+          <div className="flex items-center justify-end gap-3 pt-3 border-t border-zinc-100">
             <button
               type="button"
               onClick={onClose}

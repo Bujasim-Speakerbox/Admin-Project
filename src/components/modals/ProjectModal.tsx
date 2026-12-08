@@ -190,7 +190,7 @@ export const ProjectModal: React.FC<ProjectModalProps> = ({
           <button
             id="close-project-modal-btn"
             onClick={onClose}
-            className="text-zinc-500 hover:text-black p-1 rounded-lg hover:bg-zinc-200 transition-colors cursor-pointer"
+            className="text-zinc-400 hover:text-black p-1 rounded-lg hover:bg-zinc-200 transition-colors cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -198,7 +198,7 @@ export const ProjectModal: React.FC<ProjectModalProps> = ({
 
         <form onSubmit={handleSubmit} className="p-6 space-y-4 max-h-[85vh] overflow-y-auto">
           <div>
-            <label className="block text-xs font-bold text-black uppercase tracking-wider mb-1">
+            <label className="block text-xs font-bold text-zinc-700 uppercase tracking-wider mb-1">
               Project Name *
             </label>
             <input
@@ -208,13 +208,13 @@ export const ProjectModal: React.FC<ProjectModalProps> = ({
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="e.g. Green Wave Solar"
-              className="w-full px-3 py-2 text-sm bg-white border border-zinc-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500 text-black placeholder-zinc-400 font-semibold"
+              className="w-full px-3 py-2 text-sm bg-zinc-50 border border-zinc-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500 focus:bg-white text-black placeholder-zinc-400 font-semibold"
             />
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-bold text-black uppercase tracking-wider mb-1">
+              <label className="block text-xs font-bold text-zinc-700 uppercase tracking-wider mb-1">
                 Project Type *
               </label>
               <select
@@ -222,7 +222,7 @@ export const ProjectModal: React.FC<ProjectModalProps> = ({
                 required
                 value={projectType}
                 onChange={(e) => setProjectType(e.target.value as ProjectType)}
-                className="w-full px-3 py-2 text-sm bg-white border border-zinc-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500 text-black font-semibold cursor-pointer"
+                className="w-full px-3 py-2 text-sm bg-zinc-50 border border-zinc-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500 focus:bg-white text-black font-semibold cursor-pointer"
               >
                 <option value="social_media" className="bg-white text-black">
                   Social Media
@@ -234,8 +234,8 @@ export const ProjectModal: React.FC<ProjectModalProps> = ({
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-black uppercase tracking-wider mb-1 flex items-center gap-1">
-                <Calendar className="w-3.5 h-3.5 text-orange-600" />
+              <label className="block text-xs font-bold text-zinc-700 uppercase tracking-wider mb-1 flex items-center gap-1">
+                <Calendar className="w-3.5 h-3.5 text-orange-500" />
                 <span>Billing Cycle *</span>
               </label>
               <select
@@ -243,7 +243,7 @@ export const ProjectModal: React.FC<ProjectModalProps> = ({
                 required
                 value={billingCycle}
                 onChange={(e) => handleCycleChange(e.target.value as BillingCycle)}
-                className="w-full px-3 py-2 text-sm bg-white border border-zinc-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500 text-black font-bold cursor-pointer"
+                className="w-full px-3 py-2 text-sm bg-zinc-50 border border-zinc-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500 focus:bg-white text-black font-bold cursor-pointer"
               >
                 <option value="1 to 30 or 31">1 to 30 or 31</option>
                 <option value="5 to 5">5 to 5</option>
@@ -256,14 +256,14 @@ export const ProjectModal: React.FC<ProjectModalProps> = ({
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-black uppercase tracking-wider mb-1">
+            <label className="block text-xs font-bold text-zinc-700 uppercase tracking-wider mb-1">
               Assigned Admin
             </label>
             <select
               id="project-admin-select"
               value={adminId}
               onChange={(e) => setAdminId(e.target.value)}
-              className="w-full px-3 py-2 text-sm bg-white border border-zinc-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500 text-black font-semibold cursor-pointer"
+              className="w-full px-3 py-2 text-sm bg-zinc-50 border border-zinc-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500 focus:bg-white text-black font-semibold cursor-pointer"
             >
               {admins.length === 0 && (
                 <option value="" className="bg-white text-zinc-500">
@@ -280,14 +280,14 @@ export const ProjectModal: React.FC<ProjectModalProps> = ({
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-bold text-black uppercase tracking-wider mb-1">
+              <label className="block text-xs font-bold text-zinc-700 uppercase tracking-wider mb-1">
                 Status
               </label>
               <select
                 id="project-status-select"
                 value={status}
                 onChange={(e) => setStatus(e.target.value as ProjectStatus)}
-                className="w-full px-3 py-2 text-sm bg-white border border-zinc-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500 text-black font-semibold cursor-pointer"
+                className="w-full px-3 py-2 text-sm bg-zinc-50 border border-zinc-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500 focus:bg-white text-black font-semibold cursor-pointer"
               >
                 <option value="Active">Active</option>
                 <option value="In Progress">In Progress</option>
@@ -297,14 +297,14 @@ export const ProjectModal: React.FC<ProjectModalProps> = ({
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-black uppercase tracking-wider mb-1">
+              <label className="block text-xs font-bold text-zinc-700 uppercase tracking-wider mb-1">
                 Partnership Level
               </label>
               <select
                 id="project-priority-select"
                 value={priority}
                 onChange={(e) => setPriority(e.target.value as ProjectPriority)}
-                className="w-full px-3 py-2 text-sm bg-white border border-zinc-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500 text-black font-semibold cursor-pointer"
+                className="w-full px-3 py-2 text-sm bg-zinc-50 border border-zinc-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500 focus:bg-white text-black font-semibold cursor-pointer"
               >
                 <option value="Execution">Execution</option>
                 <option value="Content">Content</option>
@@ -315,7 +315,7 @@ export const ProjectModal: React.FC<ProjectModalProps> = ({
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-black uppercase tracking-wider mb-1">
+            <label className="block text-xs font-bold text-zinc-700 uppercase tracking-wider mb-1">
               Category / Industry
             </label>
             <input
@@ -324,22 +324,22 @@ export const ProjectModal: React.FC<ProjectModalProps> = ({
               value={category}
               onChange={(e) => setCategory(e.target.value)}
               placeholder="e.g. Branding, UI/UX, Packaging, Retail"
-              className="w-full px-3 py-2 text-sm bg-white border border-zinc-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500 text-black placeholder-zinc-400 font-medium"
+              className="w-full px-3 py-2 text-sm bg-zinc-50 border border-zinc-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500 focus:bg-white text-black placeholder-zinc-400 font-medium"
             />
           </div>
 
           {/* Project Scope Numeric Counts (Shown in Scope Management Section) */}
           <div className="pt-1">
             <div className="flex items-center justify-between mb-1.5">
-              <label className="text-xs font-bold text-black uppercase tracking-wider flex items-center gap-1.5">
-                <ListChecks className="w-3.5 h-3.5 text-orange-600" />
+              <label className="text-xs font-bold text-zinc-700 uppercase tracking-wider flex items-center gap-1.5">
+                <ListChecks className="w-3.5 h-3.5 text-orange-500" />
                 <span>Project Scope Counts</span>
               </label>
               {hasAnyScopeCount && (
                 <button
                   type="button"
                   onClick={() => setScopeDeliverables({})}
-                  className="text-[11px] font-semibold text-zinc-500 hover:text-black cursor-pointer"
+                  className="text-[11px] font-semibold text-zinc-500 hover:text-orange-600 cursor-pointer"
                 >
                   Clear Counts
                 </button>
@@ -358,10 +358,10 @@ export const ProjectModal: React.FC<ProjectModalProps> = ({
                     className={`flex flex-col gap-1 px-2.5 py-2 rounded-lg border transition-colors ${
                       hasValue
                         ? 'bg-orange-50/70 border-orange-300'
-                        : 'bg-zinc-50/70 border-zinc-200 focus-within:border-orange-400 focus-within:bg-white'
+                        : 'bg-zinc-50 border-zinc-200 focus-within:border-orange-400 focus-within:bg-white'
                     }`}
                   >
-                    <span className="text-[11px] font-bold text-zinc-700">
+                    <span className="text-[11px] font-bold text-black">
                       {scope}
                     </span>
                     <input
@@ -386,7 +386,7 @@ export const ProjectModal: React.FC<ProjectModalProps> = ({
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-bold text-black uppercase tracking-wider mb-1">
+              <label className="block text-xs font-bold text-zinc-700 uppercase tracking-wider mb-1">
                 Start Date
               </label>
               <input
@@ -394,12 +394,12 @@ export const ProjectModal: React.FC<ProjectModalProps> = ({
                 type="date"
                 value={startDate}
                 onChange={(e) => setStartDate(e.target.value)}
-                className="w-full px-3 py-2 text-sm bg-white border border-zinc-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500 text-black font-medium"
+                className="w-full px-3 py-2 text-sm bg-zinc-50 border border-zinc-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500 focus:bg-white text-black font-medium"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-black uppercase tracking-wider mb-1">
+              <label className="block text-xs font-bold text-zinc-700 uppercase tracking-wider mb-1">
                 Ending Date
               </label>
               <input
@@ -407,12 +407,12 @@ export const ProjectModal: React.FC<ProjectModalProps> = ({
                 type="date"
                 value={endDate}
                 onChange={(e) => setEndDate(e.target.value)}
-                className="w-full px-3 py-2 text-sm bg-white border border-zinc-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500 text-black font-medium"
+                className="w-full px-3 py-2 text-sm bg-zinc-50 border border-zinc-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500 focus:bg-white text-black font-medium"
               />
             </div>
           </div>
 
-          <div className="pt-4 flex items-center justify-end space-x-2 border-t border-zinc-200">
+          <div className="pt-4 flex items-center justify-end space-x-2 border-t border-zinc-100">
             <button
               id="cancel-project-modal-btn"
               type="button"

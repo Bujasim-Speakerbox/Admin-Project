@@ -11,7 +11,7 @@ interface AdminModalProps {
 
 const PRESET_COLORS = [
   '#f97316', // Orange
-  '#db2777', // Dark Pink
+  '#db2777', // Pink
   '#8b5cf6', // Purple
   '#10b981', // Emerald
   '#3b82f6', // Blue
@@ -73,7 +73,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({
           <button
             id="close-admin-modal-btn"
             onClick={onClose}
-            className="text-zinc-500 hover:text-black p-1 rounded-lg hover:bg-zinc-200 transition-colors cursor-pointer"
+            className="text-zinc-400 hover:text-black p-1 rounded-lg hover:bg-zinc-200 transition-colors cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -81,7 +81,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({
 
         <form onSubmit={handleSubmit} className="p-6 space-y-4">
           <div>
-            <label className="block text-xs font-bold text-black uppercase tracking-wider mb-1">
+            <label className="block text-xs font-bold text-zinc-700 uppercase tracking-wider mb-1">
               Admin Name *
             </label>
             <input
@@ -91,12 +91,12 @@ export const AdminModal: React.FC<AdminModalProps> = ({
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="e.g. Nuha"
-              className="w-full px-3 py-2 text-sm bg-white border border-zinc-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500 text-black placeholder-zinc-400 font-semibold"
+              className="w-full px-3 py-2 text-sm bg-zinc-50 border border-zinc-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500 focus:bg-white text-black placeholder-zinc-400 font-semibold"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-black uppercase tracking-wider mb-1">
+            <label className="block text-xs font-bold text-zinc-700 uppercase tracking-wider mb-1">
               Email Address
             </label>
             <input
@@ -105,12 +105,12 @@ export const AdminModal: React.FC<AdminModalProps> = ({
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="e.g. nuha@company.com"
-              className="w-full px-3 py-2 text-sm bg-white border border-zinc-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500 text-black placeholder-zinc-400 font-medium"
+              className="w-full px-3 py-2 text-sm bg-zinc-50 border border-zinc-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500 focus:bg-white text-black placeholder-zinc-400 font-medium"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-black uppercase tracking-wider mb-1">
+            <label className="block text-xs font-bold text-zinc-700 uppercase tracking-wider mb-1">
               Department / Role
             </label>
             <input
@@ -119,12 +119,12 @@ export const AdminModal: React.FC<AdminModalProps> = ({
               value={department}
               onChange={(e) => setDepartment(e.target.value)}
               placeholder="e.g. Digital Media & Operations"
-              className="w-full px-3 py-2 text-sm bg-white border border-zinc-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500 text-black placeholder-zinc-400 font-medium"
+              className="w-full px-3 py-2 text-sm bg-zinc-50 border border-zinc-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500 focus:bg-white text-black placeholder-zinc-400 font-medium"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-black uppercase tracking-wider mb-2">
+            <label className="block text-xs font-bold text-zinc-700 uppercase tracking-wider mb-2">
               Badge / Accent Color
             </label>
             <div className="flex items-center gap-2">
@@ -134,7 +134,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                   key={c}
                   id={`color-option-${c.replace('#', '')}`}
                   onClick={() => setColor(c)}
-                  className={`w-7 h-7 rounded-full transition-transform cursor-pointer shadow-xs ${
+                  className={`w-7 h-7 rounded-full transition-transform cursor-pointer shadow-xs border border-zinc-200 ${
                     color === c ? 'scale-125 ring-2 ring-offset-2 ring-orange-500 ring-offset-white' : 'hover:scale-110'
                   }`}
                   style={{ backgroundColor: c }}
@@ -143,7 +143,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({
             </div>
           </div>
 
-          <div className="pt-4 flex items-center justify-end space-x-2 border-t border-zinc-200">
+          <div className="pt-4 flex items-center justify-end space-x-2 border-t border-zinc-100">
             <button
               id="cancel-admin-modal-btn"
               type="button"

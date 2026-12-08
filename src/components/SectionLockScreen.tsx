@@ -42,14 +42,14 @@ export const SectionLockScreen: React.FC<SectionLockScreenProps> = ({
         <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-orange-500 via-rose-500 to-pink-600" />
 
         {/* Lock Shield Icon Badge */}
-        <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-orange-50 to-pink-50 border-2 border-orange-200 flex items-center justify-center mx-auto text-orange-600 shadow-sm">
+        <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-orange-50 to-pink-50 border border-orange-200 flex items-center justify-center mx-auto text-orange-600 shadow-xs">
           <Lock className="w-8 h-8" />
         </div>
 
         {/* Title and Subtitle */}
         <div className="space-y-2">
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-pink-50 text-pink-700 border border-pink-200">
-            <Lock className="w-3.5 h-3.5" />
+            <Lock className="w-3.5 h-3.5 text-pink-600" />
             <span>Passcode Protected Section</span>
           </div>
           <h2 className="text-2xl font-black text-black tracking-tight">
@@ -97,7 +97,7 @@ export const SectionLockScreen: React.FC<SectionLockScreenProps> = ({
           <button
             id="unlock-section-btn"
             type="submit"
-            className="w-full py-3 px-4 bg-gradient-to-r from-orange-500 to-orange-600 hover:from-orange-600 hover:to-orange-700 text-white font-bold text-sm rounded-2xl shadow-md shadow-orange-500/20 transition-all flex items-center justify-center gap-2 cursor-pointer"
+            className="w-full py-3 px-4 bg-gradient-to-r from-orange-500 to-orange-600 hover:from-orange-600 hover:to-orange-700 text-white font-bold text-sm rounded-2xl shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer"
           >
             <ShieldCheck className="w-4 h-4" />
             <span>Unlock Section</span>
@@ -109,7 +109,7 @@ export const SectionLockScreen: React.FC<SectionLockScreenProps> = ({
         <div className="pt-4 border-t border-zinc-100 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-zinc-500">
           <div className="flex items-center gap-1.5">
             {presetPassword && currentPassword === presetPassword ? (
-              <span className="font-medium text-orange-600">
+              <span className="font-semibold text-zinc-600">
                 Preset passcode: {presetPassword}
               </span>
             ) : (
@@ -123,9 +123,9 @@ export const SectionLockScreen: React.FC<SectionLockScreenProps> = ({
             <button
               type="button"
               onClick={onOpenChangePassword}
-              className="text-zinc-600 hover:text-black font-semibold hover:underline cursor-pointer flex items-center gap-1"
+              className="text-orange-600 hover:text-orange-700 font-semibold hover:underline cursor-pointer flex items-center gap-1"
             >
-              <KeyRound className="w-3.5 h-3.5 text-orange-600" />
+              <KeyRound className="w-3.5 h-3.5" />
               <span>Change Passcode (Admin Login)</span>
             </button>
           )}

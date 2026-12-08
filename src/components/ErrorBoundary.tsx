@@ -51,7 +51,7 @@ export class ErrorBoundary extends Component<
             <h2 className="text-lg font-black text-black">
               Something went wrong
             </h2>
-            <p className="text-xs text-zinc-700 break-words">
+            <p className="text-xs text-zinc-600 break-words">
               {this.state.errorMessage}
             </p>
             <button

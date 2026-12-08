@@ -50,7 +50,7 @@ export function AdminLoginModal({
             id="close-login-modal-btn"
             type="button"
             onClick={onClose}
-            className="text-zinc-500 hover:text-black p-1 rounded-lg hover:bg-zinc-200 transition-colors cursor-pointer"
+            className="text-zinc-400 hover:text-black p-1 rounded-lg hover:bg-zinc-200 transition-colors cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -59,7 +59,7 @@ export function AdminLoginModal({
         {/* Modal Form */}
         <form onSubmit={handleSubmit} className="p-6 space-y-4">
           <div>
-            <label className="block text-xs font-bold text-black uppercase tracking-wider mb-1.5 flex items-center justify-between">
+            <label className="block text-xs font-bold text-zinc-700 uppercase tracking-wider mb-1.5 flex items-center justify-between">
               <span>Admin Passcode</span>
               {currentPassword === '12345' && (
                 <span className="text-[10px] text-orange-600 font-bold">Preset: 12345</span>
@@ -76,7 +76,7 @@ export function AdminLoginModal({
                   setError('');
                 }}
                 placeholder="Enter admin passcode..."
-                className="w-full pl-9 pr-9 py-2.5 text-sm bg-white border border-zinc-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500 text-black placeholder-zinc-400 font-semibold"
+                className="w-full pl-9 pr-9 py-2.5 text-sm bg-zinc-50 border border-zinc-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500 focus:bg-white text-black placeholder-zinc-400 font-semibold"
               />
               <KeyRound className="w-4 h-4 text-zinc-400 absolute left-3 top-3" />
               <button
@@ -100,7 +100,7 @@ export function AdminLoginModal({
             Admin login is required to edit boards or change any section passcode.
           </p>
 
-          <div className="pt-2 flex items-center justify-end space-x-2 border-t border-zinc-200">
+          <div className="pt-2 flex items-center justify-end space-x-2 border-t border-zinc-100">
             <button
               id="cancel-login-modal-btn"
               type="button"
