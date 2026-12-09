@@ -704,8 +704,8 @@ export const ProjectsView: React.FC<ProjectsViewProps> = ({
         </div>
       ) : viewMode === 'cards' ? (
         /* CARDS GRID VIEW (Drag Up, Down, Left, Right) */
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {sortedProjects.map((project) => {
+        (() => {
+          const renderProjectCard = (project: Project) => {
             const admin = admins.find((a) => a.id === project.adminId);
             const cycle = getProjectCycle(project);
             const isDragging = draggedProjectId === project.id;
@@ -821,163 +821,238 @@ export const ProjectsView: React.FC<ProjectsViewProps> = ({
                 </div>
               </div>
             );
-          })}
-        </div>
+          };
+
+          if (sortBy === 'billing_cycle') {
+            const groupedCycles = DEFAULT_CYCLE_ORDER.map((cycle) => ({
+              cycle,
+              items: sortedProjects.filter((p) => getProjectCycle(p) === cycle),
+            })).filter((group) => group.items.length > 0);
+
+            return (
+              <div className="space-y-6">
+                {groupedCycles.map(({ cycle, items }) => (
+                  <div
+                    key={cycle}
+                    className="bg-zinc-50/70 rounded-2xl border border-zinc-200/90 p-4 space-y-3"
+                  >
+                    <div className="flex items-center justify-between pb-2 border-b border-zinc-200/80">
+                      <span className="text-xs font-black uppercase tracking-wider text-zinc-700 flex items-center gap-2">
+                        <span className="w-2 h-2 rounded-full bg-orange-500" />
+                        <span>{cycle} Billing Cycle Projects</span>
+                      </span>
+                      <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-white border border-zinc-200 text-zinc-700">
+                        {items.length} projects
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                      {items.map(renderProjectCard)}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            );
+          }
+
+          return (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {sortedProjects.map(renderProjectCard)}
+            </div>
+          );
+        })()
       ) : (
-        <div className="bg-white rounded-2xl border border-zinc-200 shadow-xs overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="bg-zinc-50 border-b border-zinc-200 text-xs font-bold text-zinc-700 uppercase tracking-wider">
-                  <th className="py-3 px-4">Project Name & Category</th>
-                  <th className="py-3 px-4">Billing Cycle</th>
-                  <th className="py-3 px-4">Assigned Admin</th>
-                  <th className="py-3 px-4">Partnership Level</th>
-                  <th className="py-3 px-4 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-zinc-200 text-sm">
-                {sortedProjects.map((project, index) => {
-                  const admin = admins.find((a) => a.id === project.adminId);
-                  const cycle = getProjectCycle(project);
-                  const isDragging = draggedProjectId === project.id;
-                  const isDragTarget = dragOverProjectId === project.id && draggedProjectId !== project.id;
-                  
-                  // When sorted by billing_cycle, render a separator header when moving to next cycle group
-                  const prevProject = index > 0 ? sortedProjects[index - 1] : null;
-                  const isNewCycleGroup = sortBy === 'billing_cycle' && (!prevProject || getProjectCycle(prevProject) !== cycle);
+        (() => {
+          const renderProjectRow = (project: Project) => {
+            const admin = admins.find((a) => a.id === project.adminId);
+            const cycle = getProjectCycle(project);
+            const isDragging = draggedProjectId === project.id;
+            const isDragTarget = dragOverProjectId === project.id && draggedProjectId !== project.id;
 
-                  return (
-                    <React.Fragment key={project.id}>
-                      {isNewCycleGroup && (
-                        <tr className="bg-zinc-50/90 border-t border-b border-zinc-200">
-                          <td colSpan={5} className="py-2 px-4">
-                            <div className="flex items-center justify-between">
-                              <span className="text-xs font-black uppercase tracking-wider text-zinc-700 flex items-center gap-2">
-                                <span className="w-2 h-2 rounded-full bg-orange-500" />
-                                <span>{cycle} Billing Cycle Projects</span>
-                              </span>
-                              <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-white border border-zinc-200 text-zinc-700">
-                                {sortedProjects.filter((p) => getProjectCycle(p) === cycle).length} projects
-                              </span>
-                            </div>
-                          </td>
-                        </tr>
+            return (
+              <tr
+                key={project.id}
+                draggable={Boolean(onReorderProjects)}
+                onDragStart={(e) => handleProjectDragStart(e, project.id)}
+                onDragOver={(e) => handleProjectDragOver(e, project.id)}
+                onDragLeave={() => {
+                  if (dragOverProjectId === project.id) setDragOverProjectId(null);
+                }}
+                onDrop={(e) => handleProjectDrop(e, project.id)}
+                onDragEnd={handleProjectDragEnd}
+                className={`transition-colors ${
+                  onReorderProjects ? 'cursor-grab active:cursor-grabbing' : ''
+                } ${
+                  isDragging
+                    ? 'opacity-45 bg-orange-50/40'
+                    : isDragTarget
+                    ? 'bg-orange-50/70 outline outline-2 -outline-offset-2 outline-orange-400'
+                    : 'hover:bg-orange-50/30'
+                }`}
+              >
+                {/* Project Name & Category with Date */}
+                <td className="py-3.5 px-4 font-bold text-black">
+                  <div className="flex items-center justify-between gap-2 max-w-lg">
+                    <div className="flex items-center gap-2 min-w-0">
+                      {onReorderProjects && (
+                        <GripVertical className="w-3.5 h-3.5 text-zinc-300 hover:text-orange-400 shrink-0" />
                       )}
-                      <tr
-                        draggable={Boolean(onReorderProjects)}
-                        onDragStart={(e) => handleProjectDragStart(e, project.id)}
-                        onDragOver={(e) => handleProjectDragOver(e, project.id)}
-                        onDragLeave={() => {
-                          if (dragOverProjectId === project.id) setDragOverProjectId(null);
-                        }}
-                        onDrop={(e) => handleProjectDrop(e, project.id)}
-                        onDragEnd={handleProjectDragEnd}
-                        className={`transition-colors ${
-                          onReorderProjects ? 'cursor-grab active:cursor-grabbing' : ''
-                        } ${
-                          isDragging
-                            ? 'opacity-45 bg-orange-50/40'
-                            : isDragTarget
-                            ? 'bg-orange-50/70 outline outline-2 -outline-offset-2 outline-orange-400'
-                            : 'hover:bg-orange-50/30'
-                        }`}
-                      >
-                        {/* Project Name & Category with Date */}
-                        <td className="py-3.5 px-4 font-bold text-black">
-                          <div className="flex items-center justify-between gap-2 max-w-lg">
-                            <div className="flex items-center gap-2 min-w-0">
-                              {onReorderProjects && (
-                                <GripVertical className="w-3.5 h-3.5 text-zinc-300 hover:text-orange-400 shrink-0" />
-                              )}
-                              <span className="truncate">{project.name}</span>
-                              {project.projectType === 'branding' && (
-                                <span className="text-[10px] px-1.5 py-0.5 rounded-md font-bold bg-pink-50 text-pink-700 border border-pink-200 shrink-0">
-                                  Branding
-                                </span>
-                              )}
-                              {project.category && (
-                                <span className="text-xs text-zinc-500 font-normal truncate">· {project.category}</span>
-                              )}
-                            </div>
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold text-zinc-600 bg-zinc-50 border border-zinc-200 shrink-0">
-                              <Clock className="w-3 h-3 text-orange-500" />
-                              <span>{formatProjectDates(project)}</span>
-                            </span>
-                          </div>
-                        </td>
+                      <span className="truncate">{project.name}</span>
+                      {project.projectType === 'branding' && (
+                        <span className="text-[10px] px-1.5 py-0.5 rounded-md font-bold bg-pink-50 text-pink-700 border border-pink-200 shrink-0">
+                          Branding
+                        </span>
+                      )}
+                      {project.category && (
+                        <span className="text-xs text-zinc-500 font-normal truncate">· {project.category}</span>
+                      )}
+                    </div>
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold text-zinc-600 bg-zinc-50 border border-zinc-200 shrink-0">
+                      <Clock className="w-3 h-3 text-orange-500" />
+                      <span>{formatProjectDates(project)}</span>
+                    </span>
+                  </div>
+                </td>
 
-                        {/* Billing Cycle Column */}
-                        <td className="py-3.5 px-4 whitespace-nowrap">
-                          <span
-                            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold border font-mono ${getCycleBadgeColor(
-                              cycle
-                            )}`}
-                          >
-                            <Calendar className="w-3.5 h-3.5 shrink-0" />
-                            <span>{cycle}</span>
-                          </span>
-                        </td>
+                {/* Billing Cycle Column */}
+                <td className="py-3.5 px-4 whitespace-nowrap">
+                  <span
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold border font-mono ${getCycleBadgeColor(
+                      cycle
+                    )}`}
+                  >
+                    <Calendar className="w-3.5 h-3.5 shrink-0" />
+                    <span>{cycle}</span>
+                  </span>
+                </td>
 
-                        {/* Admin Tag */}
-                        <td className="py-3.5 px-4">
-                          {admin ? (
-                            <div className="flex items-center gap-2">
-                              <div
-                                className="w-2.5 h-2.5 rounded-full shrink-0"
-                                style={{ backgroundColor: admin.color }}
-                              />
-                              <span className="font-bold text-black text-xs">{admin.name}</span>
-                            </div>
-                          ) : (
-                            <span className="text-zinc-400 italic text-xs">Unassigned</span>
-                          )}
-                        </td>
+                {/* Admin Tag */}
+                <td className="py-3.5 px-4">
+                  {admin ? (
+                    <div className="flex items-center gap-2">
+                      <div
+                        className="w-2.5 h-2.5 rounded-full shrink-0"
+                        style={{ backgroundColor: admin.color }}
+                      />
+                      <span className="font-bold text-black text-xs">{admin.name}</span>
+                    </div>
+                  ) : (
+                    <span className="text-zinc-400 italic text-xs">Unassigned</span>
+                  )}
+                </td>
 
-                        {/* Partnership Level Tag */}
-                        <td className="py-3.5 px-4 whitespace-nowrap">
-                          <span
-                            className={`text-xs font-bold px-2.5 py-0.5 rounded-lg border ${
-                              project.priority === 'Leadership'
-                                ? 'bg-pink-50 text-pink-700 border-pink-200'
-                                : project.priority === 'Strategic'
-                                ? 'bg-purple-50 text-purple-700 border-purple-200'
-                                : project.priority === 'Content'
-                                ? 'bg-orange-50 text-orange-700 border-orange-200'
-                                : 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                            }`}
-                          >
-                            {project.priority}
-                          </span>
-                        </td>
+                {/* Partnership Level Tag */}
+                <td className="py-3.5 px-4 whitespace-nowrap">
+                  <span
+                    className={`text-xs font-bold px-2.5 py-0.5 rounded-lg border ${
+                      project.priority === 'Leadership'
+                        ? 'bg-pink-50 text-pink-700 border-pink-200'
+                        : project.priority === 'Strategic'
+                        ? 'bg-purple-50 text-purple-700 border-purple-200'
+                        : project.priority === 'Content'
+                        ? 'bg-orange-50 text-orange-700 border-orange-200'
+                        : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                    }`}
+                  >
+                    {project.priority}
+                  </span>
+                </td>
 
-                        {/* Action Buttons */}
-                        <td className="py-3.5 px-4 text-right space-x-1">
-                          <button
-                            id={`edit-proj-btn-${project.id}`}
-                            onClick={() => onEditProject(project)}
-                            className="p-1.5 text-zinc-500 hover:text-orange-600 hover:bg-orange-50 rounded-lg transition-colors cursor-pointer"
-                            title="Edit Project"
-                          >
-                            <Edit2 className="w-4 h-4" />
-                          </button>
-                          <button
-                            id={`delete-proj-btn-${project.id}`}
-                            onClick={() => onDeleteProject(project.id)}
-                            className="p-1.5 text-zinc-500 hover:text-pink-600 hover:bg-pink-50 rounded-lg transition-colors cursor-pointer"
-                            title="Delete Project (Removes from both Admins & Assignments and Projects Directory)"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                        </td>
-                      </tr>
-                    </React.Fragment>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </div>
+                {/* Action Buttons */}
+                <td className="py-3.5 px-4 text-right space-x-1 whitespace-nowrap">
+                  <button
+                    id={`edit-proj-btn-${project.id}`}
+                    onClick={() => onEditProject(project)}
+                    className="p-1.5 text-zinc-500 hover:text-orange-600 hover:bg-orange-50 rounded-lg transition-colors cursor-pointer"
+                    title="Edit Project"
+                  >
+                    <Edit2 className="w-4 h-4" />
+                  </button>
+                  <button
+                    id={`delete-proj-btn-${project.id}`}
+                    onClick={() => onDeleteProject(project.id)}
+                    className="p-1.5 text-zinc-500 hover:text-pink-600 hover:bg-pink-50 rounded-lg transition-colors cursor-pointer"
+                    title="Delete Project (Removes from both Admins & Assignments and Projects Directory)"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </td>
+              </tr>
+            );
+          };
+
+          const renderTableColGroup = () => (
+            <colgroup>
+              <col className="w-[42%]" />
+              <col className="w-[16%]" />
+              <col className="w-[16%]" />
+              <col className="w-[16%]" />
+              <col className="w-[10%]" />
+            </colgroup>
+          );
+
+          const renderTableHead = () => (
+            <thead>
+              <tr className="bg-zinc-50/70 border-b border-zinc-200 text-xs font-bold text-zinc-700 uppercase tracking-wider">
+                <th className="py-2.5 px-4">Project Name & Category</th>
+                <th className="py-2.5 px-4">Billing Cycle</th>
+                <th className="py-2.5 px-4">Assigned Admin</th>
+                <th className="py-2.5 px-4">Partnership Level</th>
+                <th className="py-2.5 px-4 text-right">Actions</th>
+              </tr>
+            </thead>
+          );
+
+          if (sortBy === 'billing_cycle') {
+            const groupedCycles = DEFAULT_CYCLE_ORDER.map((cycle) => ({
+              cycle,
+              items: sortedProjects.filter((p) => getProjectCycle(p) === cycle),
+            })).filter((group) => group.items.length > 0);
+
+            return (
+              <div className="space-y-4">
+                {groupedCycles.map(({ cycle, items }) => (
+                  <div
+                    key={cycle}
+                    className="bg-white rounded-2xl border border-zinc-200 shadow-xs overflow-hidden"
+                  >
+                    <div className="bg-zinc-50/90 border-b border-zinc-200 py-2.5 px-4 flex items-center justify-between">
+                      <span className="text-xs font-black uppercase tracking-wider text-zinc-700 flex items-center gap-2">
+                        <span className="w-2 h-2 rounded-full bg-orange-500" />
+                        <span>{cycle} Billing Cycle Projects</span>
+                      </span>
+                      <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-white border border-zinc-200 text-zinc-700">
+                        {items.length} projects
+                      </span>
+                    </div>
+                    <div className="overflow-x-auto">
+                      <table className="w-full min-w-[760px] text-left border-collapse table-fixed">
+                        {renderTableColGroup()}
+                        {renderTableHead()}
+                        <tbody className="divide-y divide-zinc-200 text-sm">
+                          {items.map(renderProjectRow)}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            );
+          }
+
+          return (
+            <div className="bg-white rounded-2xl border border-zinc-200 shadow-xs overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[760px] text-left border-collapse table-fixed">
+                  {renderTableColGroup()}
+                  {renderTableHead()}
+                  <tbody className="divide-y divide-zinc-200 text-sm">
+                    {sortedProjects.map(renderProjectRow)}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          );
+        })()
       )}
     </div>
   );
