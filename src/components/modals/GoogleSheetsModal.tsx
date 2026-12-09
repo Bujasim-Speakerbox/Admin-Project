@@ -34,6 +34,8 @@ interface GoogleSheetsModalProps {
   spreadsheetTitle: string;
   spreadsheetUrl: string;
   missingTabs: string[];
+  unfetchedTabs?: string[];
+  initialTab?: 'connect' | 'webapp_code' | 'full_code';
   sheetStatus: SheetConnectionStatus;
   lastSyncedAt: string | null;
   onConnectWebAppUrl: (url: string) => Promise<void>;
@@ -50,6 +52,8 @@ export const GoogleSheetsModal: React.FC<GoogleSheetsModalProps> = ({
   spreadsheetTitle,
   spreadsheetUrl,
   missingTabs,
+  unfetchedTabs = [],
+  initialTab = 'connect',
   sheetStatus,
   lastSyncedAt,
   onConnectWebAppUrl,
@@ -58,23 +62,24 @@ export const GoogleSheetsModal: React.FC<GoogleSheetsModalProps> = ({
   onPushCurrentDataToSheet,
   onClearAllData,
 }) => {
-  const [activeModalTab, setActiveModalTab] = useState<'connect' | 'webapp_code' | 'full_code'>('connect');
+  const [activeModalTab, setActiveModalTab] = useState<'connect' | 'webapp_code' | 'full_code'>(initialTab);
   const [urlInput, setUrlInput] = useState(webAppUrl || '');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isConnecting, setIsConnecting] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [isPushing, setIsPushing] = useState(false);
-  const [copiedKey, setCopiedKey] = useState<'snippet' | 'full' | null>(null);
+  const [copiedKey, setCopiedKey] = useState<'snippet' | 'full' | 'synclink' | null>(null);
 
   const webAppSnippet = useMemo(() => generateWebAppEndpointSnippet(), []);
   const fullAppsScriptCode = useMemo(() => generateGoogleAppsScript(), []);
 
   useEffect(() => {
     if (isOpen) {
+      setActiveModalTab(initialTab);
       setUrlInput(webAppUrl || '');
       setErrorMsg(null);
     }
-  }, [isOpen, webAppUrl]);
+  }, [isOpen, webAppUrl, initialTab]);
 
   if (!isOpen) return null;
 
@@ -124,7 +129,7 @@ export const GoogleSheetsModal: React.FC<GoogleSheetsModalProps> = ({
     }
   };
 
-  const handleCopy = async (text: string, which: 'snippet' | 'full') => {
+  const handleCopy = async (text: string, which: 'snippet' | 'full' | 'synclink') => {
     try {
       await navigator.clipboard.writeText(text);
       setCopiedKey(which);
@@ -133,6 +138,10 @@ export const GoogleSheetsModal: React.FC<GoogleSheetsModalProps> = ({
       // Clipboard fallback ignored
     }
   };
+
+  const crossDeviceSyncLink = webAppUrl
+    ? `${window.location.origin}${window.location.pathname}?sheet=${encodeURIComponent(webAppUrl)}`
+    : '';
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
@@ -277,6 +286,19 @@ export const GoogleSheetsModal: React.FC<GoogleSheetsModalProps> = ({
                       </button>
                       <button
                         type="button"
+                        onClick={() => handleCopy(crossDeviceSyncLink, 'synclink')}
+                        title="Copy link to open this connected Google Sheet automatically on other devices"
+                        className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-bold text-orange-700 bg-orange-50 hover:bg-orange-100 border border-orange-300 rounded-xl transition-colors cursor-pointer"
+                      >
+                        {copiedKey === 'synclink' ? (
+                          <Check className="w-3.5 h-3.5 text-emerald-600" />
+                        ) : (
+                          <Link2 className="w-3.5 h-3.5" />
+                        )}
+                        <span>{copiedKey === 'synclink' ? 'Link Copied!' : 'Share Sync Link'}</span>
+                      </button>
+                      <button
+                        type="button"
                         onClick={onDisconnectSheet}
                         className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-bold text-zinc-700 hover:text-black bg-white hover:bg-zinc-50 border border-zinc-300 rounded-xl transition-colors cursor-pointer"
                       >
@@ -301,6 +323,46 @@ export const GoogleSheetsModal: React.FC<GoogleSheetsModalProps> = ({
                         className="px-3.5 py-2 text-xs font-bold text-white bg-gradient-to-r from-orange-500 to-orange-600 hover:from-orange-600 hover:to-orange-700 rounded-xl transition-colors cursor-pointer shrink-0 disabled:opacity-60"
                       >
                         {isPushing ? 'Creating...' : 'Create Missing Sheet Tabs'}
+                      </button>
+                    </div>
+                  )}
+
+                  {unfetchedTabs.length > 0 && (
+                    <div className="p-3 rounded-xl bg-amber-50 border border-amber-300 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div className="text-xs text-amber-950 space-y-0.5">
+                        <p className="font-black">
+                          Apps Script Update Needed to Fetch: <span className="font-mono">{unfetchedTabs.join(', ')}</span>
+                        </p>
+                        <p className="text-[11px] text-amber-900 leading-relaxed">
+                          This tab exists in your Google Sheet, but your deployed Apps Script <span className="font-mono font-semibold">doGet(e)</span> did not return it. Copy the updated script and deploy a <strong>New version</strong> under <strong>Deploy → Manage deployments</strong>.
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setActiveModalTab('webapp_code')}
+                        className="px-3.5 py-2 text-xs font-bold text-white bg-orange-600 hover:bg-orange-700 rounded-xl transition-colors cursor-pointer shrink-0"
+                      >
+                        View Updated Script
+                      </button>
+                    </div>
+                  )}
+
+                  {unfetchedTabs.length > 0 && (
+                    <div className="p-3 rounded-xl bg-amber-50 border border-amber-300 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div className="text-xs text-amber-950 space-y-0.5">
+                        <p className="font-black">
+                          Apps Script Update Needed to Fetch: <span className="font-mono">{unfetchedTabs.join(', ')}</span>
+                        </p>
+                        <p className="text-[11px] text-amber-900 leading-relaxed">
+                          This tab exists in your Google Sheet, but your deployed Apps Script <span className="font-mono font-semibold">doGet(e)</span> did not return it. Copy the updated script and deploy a <strong>New version</strong> under <strong>Deploy → Manage deployments</strong>.
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setActiveModalTab('webapp_code')}
+                        className="px-3.5 py-2 text-xs font-bold text-white bg-orange-600 hover:bg-orange-700 rounded-xl transition-colors cursor-pointer shrink-0"
+                      >
+                        View Updated Script
                       </button>
                     </div>
                   )}
@@ -400,20 +462,19 @@ export const GoogleSheetsModal: React.FC<GoogleSheetsModalProps> = ({
                     In your Google Sheet, open <strong className="text-black">Extensions → Apps Script</strong>.
                   </li>
                   <li>
-                    Paste the code below at the <strong className="text-black">bottom</strong> of your existing{' '}
-                    <span className="font-mono font-semibold text-black">Code.gs</span> (or also add{' '}
-                    <span className="font-mono text-black">[&apos;adminUsername&apos;, &apos;bujasim@speakerbox&apos;]</span> to your{' '}
-                    <span className="font-mono text-black">Settings</span> tab) and click <strong className="text-black">Save</strong>.
+                    Replace the older Web App sync section at the <strong className="text-black">bottom</strong> of your{' '}
+                    <span className="font-mono font-semibold text-black">Code.gs</span> with the updated code below and click <strong className="text-black">Save</strong>.
                   </li>
                   <li>
-                    Click <strong className="text-black">Deploy → New deployment</strong>, choose gear icon → <strong className="text-black">Web app</strong>.
+                    <strong className="text-black">Updating an existing deployment:</strong> Click{' '}
+                    <strong className="text-black">Deploy → Manage deployments → Edit (pencil icon) → Version: New version → Deploy</strong>.
+                    (Your existing <span className="font-mono text-black">/exec</span> URL stays the same!)
                   </li>
                   <li>
-                    Set <strong className="text-black">Execute as: Me</strong> and <strong className="text-black">Who has access: Anyone</strong>, click <strong className="text-black">Deploy</strong>.
-                  </li>
-                  <li>
-                    Copy the Web App URL (<span className="font-mono text-black">.../exec</span>) and paste it into the{' '}
-                    <strong className="text-black">Connect Web App URL</strong> tab here.
+                    <strong className="text-black">First-time setup:</strong> Click{' '}
+                    <strong className="text-black">Deploy → New deployment → Web app</strong>, set{' '}
+                    <strong className="text-black">Execute as: Me</strong> and <strong className="text-black">Who has access: Anyone</strong>, then paste the{' '}
+                    <span className="font-mono text-black">/exec</span> URL in <strong className="text-black">Connect Web App URL</strong>.
                   </li>
                 </ol>
               </div>

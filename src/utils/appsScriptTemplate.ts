@@ -8,8 +8,9 @@ export const DEFAULT_TEAM_DETAILS_PASSCODE = DEFAULT_SECTION_PASSCODE;
 export function generateWebAppEndpointSnippet(): string {
   return `// =====================================================================
 // WEB APP SYNC API + CLEAR SHEET HELPER (No Google Sign-In Required)
-// Paste this at the bottom of your existing Code.gs, Save, then:
-// Deploy -> New deployment -> Web app -> Execute as: Me -> Access: Anyone
+// Paste/replace this at the bottom of your existing Code.gs, Save, then:
+// Deploy -> Manage deployments -> Edit (pencil) -> Version: New version -> Deploy
+// (or Deploy -> New deployment -> Web app -> Execute as: Me -> Access: Anyone)
 // =====================================================================
 
 function jsonResponse_(payload) {
@@ -20,7 +21,8 @@ function jsonResponse_(payload) {
 
 function getAllSheetData_(ss) {
   var tabNames = ['Admins', 'Projects', 'Designers', 'ClientMovements', 'DeviceAllocations', 'TeamDetails', 'Settings'];
-  var existingSheets = ss.getSheets().map(function(s) { return s.getName(); });
+  var sheets = ss.getSheets();
+  var existingSheets = sheets.map(function(s) { return s.getName(); });
   var missingTabs = tabNames.filter(function(t) { return existingSheets.indexOf(t) === -1; });
   var tables = {};
 
@@ -31,6 +33,13 @@ function getAllSheetData_(ss) {
       return;
     }
     tables[name] = sheet.getDataRange().getDisplayValues();
+  });
+
+  sheets.forEach(function(sheet) {
+    var name = sheet.getName();
+    if (!Object.prototype.hasOwnProperty.call(tables, name)) {
+      tables[name] = sheet.getDataRange().getDisplayValues();
+    }
   });
 
   return {
@@ -146,7 +155,7 @@ export function generateGoogleAppsScript(): string {
   return `/**
  * Admin Project Manager - Google Sheets Database + Web App API
  * Creates clean empty tables ready for your own data:
- * Admins, Projects, Designers, ClientMovements, DeviceAllocations, and Settings.
+ * Admins, Projects, Designers, ClientMovements, DeviceAllocations, TeamDetails, and Settings.
  *
  * Step 1: Run setupAdminProjectManagerSheet() once to create clean header-only tables
  *         (or run clearAllSheetData() anytime to clear existing sample rows while keeping Settings).

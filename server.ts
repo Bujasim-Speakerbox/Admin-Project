@@ -2,11 +2,14 @@ import express from 'express';
 import path from 'path';
 import { fileURLToPath } from 'url';
 
+import fs from 'fs';
+
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+const SHEET_CONFIG_PATH = path.join(__dirname, '.sheet-config.json');
 
 const APPS_SCRIPT_URL_REGEX =
-  /^https:\/\/script\.google\.com\/macros\/s\/[a-zA-Z0-9_-]+\/exec$/;
+  /^https:\/\/script\.google\.com\/(?:a\/macros\/[^/]+\/)?macros\/s\/[a-zA-Z0-9_-]+\/exec$|^https:\/\/script\.google\.com\/a\/macros\/[^/]+\/s\/[a-zA-Z0-9_-]+\/exec$/;
 
 function validateAppsScriptUrl(rawUrl: unknown): URL | null {
   if (typeof rawUrl !== 'string') return null;
@@ -14,10 +17,11 @@ function validateAppsScriptUrl(rawUrl: unknown): URL | null {
   if (!trimmed || trimmed.length > 2048) return null;
   try {
     const parsed = new URL(trimmed);
+    const cleanTarget = `${parsed.origin}${parsed.pathname}`;
     if (
       parsed.protocol === 'https:' &&
       parsed.hostname === 'script.google.com' &&
-      APPS_SCRIPT_URL_REGEX.test(`${parsed.origin}${parsed.pathname}`)
+      APPS_SCRIPT_URL_REGEX.test(cleanTarget)
     ) {
       return parsed;
     }
@@ -27,11 +31,79 @@ function validateAppsScriptUrl(rawUrl: unknown): URL | null {
   return null;
 }
 
+function readStoredSheetUrl(): string {
+  try {
+    if (fs.existsSync(SHEET_CONFIG_PATH)) {
+      const raw = fs.readFileSync(SHEET_CONFIG_PATH, 'utf8');
+      const parsed = JSON.parse(raw) as { webAppUrl?: unknown };
+      const valid = validateAppsScriptUrl(parsed?.webAppUrl);
+      if (valid) return valid.toString();
+    }
+  } catch {
+    // Ignore malformed config file
+  }
+  const envUrl =
+    process.env.GOOGLE_APPS_SCRIPT_URL ||
+    process.env.VITE_GOOGLE_APPS_SCRIPT_URL ||
+    '';
+  const validEnv = validateAppsScriptUrl(envUrl);
+  return validEnv ? validEnv.toString() : '';
+}
+
+function writeStoredSheetUrl(webAppUrl: string): void {
+  try {
+    if (!webAppUrl) {
+      if (fs.existsSync(SHEET_CONFIG_PATH)) {
+        fs.unlinkSync(SHEET_CONFIG_PATH);
+      }
+      return;
+    }
+    fs.writeFileSync(
+      SHEET_CONFIG_PATH,
+      JSON.stringify({ webAppUrl, updatedAt: new Date().toISOString() }, null, 2),
+      'utf8'
+    );
+  } catch (err) {
+    console.warn('Unable to persist .sheet-config.json:', err);
+  }
+}
+
 async function startServer() {
   const app = express();
   const PORT = Number(process.env.PORT) || 3000;
 
   app.use(express.json({ limit: '5mb' }));
+
+  app.get('/api/sheet-config', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(200).json({
+      ok: true,
+      webAppUrl: readStoredSheetUrl(),
+    });
+  });
+
+  app.post('/api/sheet-config', (req, res) => {
+    const rawUrl = req.body?.webAppUrl;
+    if (rawUrl === '' || rawUrl === null) {
+      writeStoredSheetUrl('');
+      res.status(200).json({ ok: true, webAppUrl: '' });
+      return;
+    }
+
+    const valid = validateAppsScriptUrl(rawUrl);
+    if (!valid) {
+      res.status(400).json({
+        ok: false,
+        error:
+          'Invalid Google Apps Script Web App URL. It must start with https://script.google.com/.../exec.',
+      });
+      return;
+    }
+
+    const normalized = valid.toString();
+    writeStoredSheetUrl(normalized);
+    res.status(200).json({ ok: true, webAppUrl: normalized });
+  });
 
   app.post('/api/sheets-proxy', async (req, res) => {
     const { url, method, payload } = req.body ?? {};
@@ -56,12 +128,19 @@ async function startServer() {
       const upstreamRes = await fetch(targetUrl.toString(), {
         method: reqMethod,
         redirect: 'follow',
-        signal: AbortSignal.timeout(20000),
+        cache: 'no-store',
+        signal: AbortSignal.timeout(30000),
+        headers:
+          reqMethod === 'POST'
+            ? {
+                'Content-Type': 'text/plain;charset=utf-8',
+                Accept: 'application/json',
+              }
+            : {
+                Accept: 'application/json',
+              },
         ...(reqMethod === 'POST'
           ? {
-              headers: {
-                'Content-Type': 'text/plain;charset=utf-8',
-              },
               body: JSON.stringify(payload ?? {}),
             }
           : {}),
@@ -102,6 +181,7 @@ async function startServer() {
         return;
       }
 
+      res.setHeader('Cache-Control', 'no-store');
       res.status(200).json(parsed);
     } catch (err) {
       const detail =

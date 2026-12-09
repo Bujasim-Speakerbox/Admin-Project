@@ -137,11 +137,44 @@ export interface WebAppMetadata {
   spreadsheetUrl: string;
   sheetTitles: string[];
   missingTabs: string[];
+  unfetchedTabs: string[];
 }
 
 export function isValidAppsScriptUrl(url: string): boolean {
   const trimmed = url.trim();
-  return /^https:\/\/script\.google\.com\/macros\/s\/[a-zA-Z0-9_-]+\/exec/.test(trimmed);
+  return /^https:\/\/script\.google\.com\/(?:a\/macros\/[^/]+\/)?macros\/s\/[a-zA-Z0-9_-]+\/exec(?:[?#].*)?$|^https:\/\/script\.google\.com\/a\/macros\/[^/]+\/s\/[a-zA-Z0-9_-]+\/exec(?:[?#].*)?$/.test(
+    trimmed
+  );
+}
+
+export async function fetchSharedSheetConfig(): Promise<string> {
+  try {
+    const res = await fetch('/api/sheet-config', {
+      method: 'GET',
+      cache: 'no-store',
+      headers: { Accept: 'application/json' },
+    });
+    if (!res.ok) return '';
+    const json = (await res.json()) as { ok?: boolean; webAppUrl?: string };
+    if (json?.ok && typeof json.webAppUrl === 'string' && isValidAppsScriptUrl(json.webAppUrl)) {
+      return json.webAppUrl.trim();
+    }
+  } catch {
+    // Ignore when backend config endpoint is unavailable
+  }
+  return '';
+}
+
+export async function saveSharedSheetConfig(webAppUrl: string): Promise<void> {
+  try {
+    await fetch('/api/sheet-config', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ webAppUrl: webAppUrl.trim() }),
+    });
+  } catch {
+    // Ignore when backend config endpoint is unavailable
+  }
 }
 
 // --- Serializers ---
@@ -272,9 +305,27 @@ function serializeSettings(passcodes: SectionPasscodes, username: string): strin
 }
 
 // --- Deserializers ---
-function rowsToObjects(values?: string[][]): Array<Record<string, string>> {
+function normalizeHeaderKey(header: string): string {
+  return header.toLowerCase().replace(/[^a-z0-9]/g, '');
+}
+
+function rowsToObjects(
+  values?: string[][],
+  expectedHeaders: string[] = []
+): Array<Record<string, string>> {
   if (!values || values.length < 2) return [];
-  const headers = values[0].map((h) => String(h || '').trim());
+  const canonicalByNormalized = new Map<string, string>();
+  expectedHeaders.forEach((h) => {
+    canonicalByNormalized.set(normalizeHeaderKey(h), h);
+  });
+
+  const headers = values[0].map((rawHeader) => {
+    const trimmed = String(rawHeader || '').trim();
+    if (!trimmed) return '';
+    if (expectedHeaders.includes(trimmed)) return trimmed;
+    return canonicalByNormalized.get(normalizeHeaderKey(trimmed)) || trimmed;
+  });
+
   return values
     .slice(1)
     .filter((row) => row.some((cell) => String(cell ?? '').trim() !== ''))
@@ -290,7 +341,7 @@ function rowsToObjects(values?: string[][]): Array<Record<string, string>> {
 }
 
 function parseAdmins(values?: string[][]): Admin[] {
-  return rowsToObjects(values)
+  return rowsToObjects(values, TAB_HEADERS[SHEET_TABS.ADMINS])
     .filter((r) => r.id || r.name)
     .map((r, i) => ({
       id: r.id || `admin-${i + 1}`,
@@ -360,7 +411,7 @@ function parseProjects(values?: string[][]): Project[] {
     }
   };
 
-  return rowsToObjects(values)
+  return rowsToObjects(values, TAB_HEADERS[SHEET_TABS.PROJECTS])
     .filter((r) => r.id || r.name)
     .map((r, i) => ({
       id: r.id || `proj-${i + 1}`,
@@ -390,7 +441,7 @@ function parseProjects(values?: string[][]): Project[] {
 
 function parseDesigners(values?: string[][]): Designer[] {
   const validStatuses = ['Available', 'Busy', 'On Leave'];
-  return rowsToObjects(values)
+  return rowsToObjects(values, TAB_HEADERS[SHEET_TABS.DESIGNERS])
     .filter((r) => r.id || r.name)
     .map((r, i) => ({
       id: r.id || `des-${i + 1}`,
@@ -412,7 +463,7 @@ function parseDesigners(values?: string[][]): Designer[] {
 }
 
 function parseMovements(values?: string[][]): ClientMovement[] {
-  return rowsToObjects(values)
+  return rowsToObjects(values, TAB_HEADERS[SHEET_TABS.MOVEMENTS])
     .filter((r) => r.id || r.projectName)
     .map((r, i) => {
       const clientType: ClientMovementType =
@@ -449,7 +500,7 @@ function parseDevices(values?: string[][]): DeviceAllocation[] {
   ];
   const validStatuses = ['Active', 'Spare', 'In Repair', 'Returned'];
 
-  return rowsToObjects(values)
+  return rowsToObjects(values, TAB_HEADERS[SHEET_TABS.DEVICES])
     .filter((r) => r.id || r.deviceName)
     .map((r, i) => ({
       id: r.id || `dev-${i + 1}`,
@@ -472,7 +523,7 @@ function parseDevices(values?: string[][]): DeviceAllocation[] {
 }
 
 function parseTeamMembers(values?: string[][]): TeamMember[] {
-  return rowsToObjects(values)
+  return rowsToObjects(values, TAB_HEADERS[SHEET_TABS.TEAM])
     .filter((r) => r.id || r.name)
     .map((r, i) => ({
       id: r.id || `team-${i + 1}`,
@@ -490,7 +541,7 @@ function parseSettings(values?: string[][]): {
   passcodes: Partial<SectionPasscodes>;
   username: string | null;
 } {
-  const rows = rowsToObjects(values);
+  const rows = rowsToObjects(values, TAB_HEADERS[SHEET_TABS.SETTINGS]);
   const readKey = (key: string) => {
     const entry = rows.find((r) => r.key === key);
     return entry?.value && entry.value.length >= 4 ? entry.value : undefined;
@@ -546,6 +597,7 @@ async function requestAppsScript<T extends { ok: boolean; error?: string }>(
   try {
     const proxyRes = await fetch('/api/sheets-proxy', {
       method: 'POST',
+      cache: 'no-store',
       headers: {
         'Content-Type': 'application/json',
       },
@@ -556,27 +608,27 @@ async function requestAppsScript<T extends { ok: boolean; error?: string }>(
       }),
     });
 
-    if (proxyRes.status === 404) {
+    if (proxyRes.status === 404 || proxyRes.status >= 500) {
       shouldFallbackDirect = true;
     } else {
       const proxyText = await proxyRes.text();
-      let parsedProxy: T;
+      let parsedProxy: T | null = null;
       try {
         parsedProxy = JSON.parse(proxyText) as T;
       } catch {
-        throw new Error(
-          'Invalid response from Google Sheets proxy. Please try again.'
-        );
+        shouldFallbackDirect = true;
       }
 
-      if (!proxyRes.ok || !parsedProxy.ok) {
-        throw new Error(
-          parsedProxy.error ||
-            `Google Apps Script request failed (${proxyRes.status})`
-        );
-      }
+      if (!shouldFallbackDirect && parsedProxy) {
+        if (!proxyRes.ok || !parsedProxy.ok) {
+          throw new Error(
+            parsedProxy.error ||
+              `Google Apps Script request failed (${proxyRes.status})`
+          );
+        }
 
-      return parsedProxy;
+        return parsedProxy;
+      }
     }
   } catch (err) {
     if (!shouldFallbackDirect) {
@@ -648,7 +700,15 @@ export async function loadWorkspaceFromWebApp(webAppUrl: string): Promise<{
   const json = await requestAppsScript<AppsScriptGetResponse>(webAppUrl, 'GET');
 
   const tables = json.tables || {};
-  const missingTabs = json.missingTabs || [];
+  const rawMissingTabs = Array.isArray(json.missingTabs) ? json.missingTabs : [];
+  const sheetTitles = Array.isArray(json.sheetTitles) ? json.sheetTitles : [];
+  const missingTabs =
+    sheetTitles.length > 0
+      ? REQUIRED_TAB_NAMES.filter((tab) => !sheetTitles.includes(tab))
+      : rawMissingTabs;
+  const unfetchedTabs = REQUIRED_TAB_NAMES.filter(
+    (tab) => !missingTabs.includes(tab) && !Array.isArray(tables[tab])
+  );
   const data: Partial<WorkspaceSheetData> = {};
 
   if (!missingTabs.includes(SHEET_TABS.ADMINS) && Array.isArray(tables[SHEET_TABS.ADMINS])) {
@@ -692,12 +752,46 @@ export async function loadWorkspaceFromWebApp(webAppUrl: string): Promise<{
     if (settings.username) data.username = settings.username;
   }
 
+  // If rows were added manually in the sheet using Admin names instead of IDs, map them cleanly
+  if (data.admins && data.admins.length > 0) {
+    const adminIds = new Set(data.admins.map((a) => a.id));
+    const adminIdByName = new Map<string, string>();
+    data.admins.forEach((a) => {
+      if (a.name) adminIdByName.set(a.name.trim().toLowerCase(), a.id);
+    });
+    const resolveAdminId = (val?: string) => {
+      if (!val) return '';
+      if (adminIds.has(val)) return val;
+      return adminIdByName.get(val.trim().toLowerCase()) || val;
+    };
+
+    if (data.projects) {
+      data.projects = data.projects.map((p) => ({
+        ...p,
+        adminId: resolveAdminId(p.adminId),
+      }));
+    }
+    if (data.movements) {
+      data.movements = data.movements.map((m) => ({
+        ...m,
+        adminId: m.adminId ? resolveAdminId(m.adminId) : undefined,
+      }));
+    }
+    if (data.devices) {
+      data.devices = data.devices.map((d) => ({
+        ...d,
+        adminId: resolveAdminId(d.adminId) || resolveAdminId(d.adminName),
+      }));
+    }
+  }
+
   return {
     metadata: {
       spreadsheetTitle: json.spreadsheetTitle || 'Connected Google Sheet',
       spreadsheetUrl: json.spreadsheetUrl || '',
-      sheetTitles: json.sheetTitles || [],
-      missingTabs: json.missingTabs || [],
+      sheetTitles,
+      missingTabs,
+      unfetchedTabs,
     },
     data,
   };

@@ -2,6 +2,8 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
   SHEET_TABS,
   isValidAppsScriptUrl,
+  fetchSharedSheetConfig,
+  saveSharedSheetConfig,
   loadWorkspaceFromWebApp,
   writeAdminsToSheet,
   writeProjectsToSheet,
@@ -169,6 +171,16 @@ export default function App() {
 
   // Google Sheets Web App Sync State (No Google Sign-In Required)
   const [webAppUrl, setWebAppUrl] = useState<string>(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const sheetParam = params.get('sheet')?.trim() || '';
+      if (sheetParam && isValidAppsScriptUrl(sheetParam)) {
+        localStorage.setItem(STORAGE_KEYS.WEBAPP_URL, sheetParam);
+        return sheetParam;
+      }
+    } catch {
+      // Ignore invalid URL search
+    }
     return (
       localStorage.getItem(STORAGE_KEYS.WEBAPP_URL) ||
       import.meta.env.VITE_GOOGLE_APPS_SCRIPT_URL ||
@@ -180,10 +192,25 @@ export default function App() {
   });
   const [spreadsheetUrl, setSpreadsheetUrl] = useState<string>('');
   const [missingTabs, setMissingTabs] = useState<string[]>([]);
+  const [unfetchedTabs, setUnfetchedTabs] = useState<string[]>([]);
   const [sheetStatus, setSheetStatus] = useState<SheetConnectionStatus>('disconnected');
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
   const [isSheetsModalOpen, setIsSheetsModalOpen] = useState(false);
+  const [sheetsModalInitialTab, setSheetsModalInitialTab] = useState<
+    'connect' | 'webapp_code' | 'full_code'
+  >('connect');
   const [sheetError, setSheetError] = useState<string | null>(null);
+
+  const openSheetsModal = useCallback(
+    (tab: 'connect' | 'webapp_code' | 'full_code' = 'connect') => {
+      setSheetsModalInitialTab(tab);
+      setIsSheetsModalOpen(true);
+    },
+    []
+  );
+
+  const activeWritesRef = useRef(0);
+  const lastWriteCompletedAtRef = useRef(0);
 
   const handleSheetApiError = useCallback((err: unknown, contextLabel: string) => {
     const rawMsg = err instanceof Error ? err.message : String(err);
@@ -197,12 +224,17 @@ export default function App() {
 
   const runSheetWrite = useCallback(
     (task: Promise<void>, contextLabel: string) => {
+      activeWritesRef.current += 1;
       task
         .then(() => {
           setLastSyncedAt(new Date().toLocaleTimeString());
           setSheetError(null);
         })
-        .catch((err) => handleSheetApiError(err, contextLabel));
+        .catch((err) => handleSheetApiError(err, contextLabel))
+        .finally(() => {
+          activeWritesRef.current = Math.max(0, activeWritesRef.current - 1);
+          lastWriteCompletedAtRef.current = Date.now();
+        });
     },
     [handleSheetApiError]
   );
@@ -359,6 +391,9 @@ export default function App() {
     username: adminUsername,
   };
 
+  const lastSavedSharedUrlRef = useRef<string>('');
+  const lastRefreshTimeRef = useRef<number>(0);
+
   // Load latest rows from connected Apps Script Web App URL
   const refreshFromGoogleSheet = useCallback(
     async (targetUrl: string, silent = false) => {
@@ -376,8 +411,15 @@ export default function App() {
         setSpreadsheetTitle(metadata.spreadsheetTitle);
         setSpreadsheetUrl(metadata.spreadsheetUrl);
         setMissingTabs(metadata.missingTabs);
+        setUnfetchedTabs(metadata.unfetchedTabs);
         localStorage.setItem(STORAGE_KEYS.WEBAPP_URL, cleanUrl);
         localStorage.setItem(STORAGE_KEYS.SHEET_TITLE, metadata.spreadsheetTitle);
+        if (lastSavedSharedUrlRef.current !== cleanUrl) {
+          lastSavedSharedUrlRef.current = cleanUrl;
+          saveSharedSheetConfig(cleanUrl);
+        }
+        lastRefreshTimeRef.current = Date.now();
+        setSheetError(null);
 
         if (metadata.missingTabs.length > 0) {
           setSheetStatus('needs_setup');
@@ -413,16 +455,38 @@ export default function App() {
     [handleSheetApiError]
   );
 
-  // Auto-load saved Google Sheet Web App URL once on startup
+  // Auto-load saved Google Sheet Web App URL (or shared server config / ?sheet= link) on startup
   const didAutoLoadSheetRef = useRef(false);
   useEffect(() => {
     if (didAutoLoadSheetRef.current) return;
     didAutoLoadSheetRef.current = true;
+
+    try {
+      const urlObj = new URL(window.location.href);
+      if (urlObj.searchParams.has('sheet')) {
+        urlObj.searchParams.delete('sheet');
+        window.history.replaceState({}, '', `${urlObj.pathname}${urlObj.search}${urlObj.hash}`);
+      }
+    } catch {
+      // Ignore history errors
+    }
+
     if (webAppUrl && isValidAppsScriptUrl(webAppUrl)) {
       refreshFromGoogleSheet(webAppUrl, false).catch(() => {
         // Error surfaced in sheetError banner
       });
+      return;
     }
+
+    fetchSharedSheetConfig().then((sharedUrl) => {
+      if (sharedUrl && isValidAppsScriptUrl(sharedUrl)) {
+        localStorage.setItem(STORAGE_KEYS.WEBAPP_URL, sharedUrl);
+        setWebAppUrl(sharedUrl);
+        refreshFromGoogleSheet(sharedUrl, false).catch(() => {
+          // Error surfaced in sheetError banner
+        });
+      }
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -435,10 +499,13 @@ export default function App() {
     setSpreadsheetTitle('');
     setSpreadsheetUrl('');
     setMissingTabs([]);
+    setUnfetchedTabs([]);
     setLastSyncedAt(null);
     setSheetStatus('disconnected');
+    lastSavedSharedUrlRef.current = '';
     localStorage.removeItem(STORAGE_KEYS.WEBAPP_URL);
     localStorage.removeItem(STORAGE_KEYS.SHEET_TITLE);
+    saveSharedSheetConfig('');
   };
 
   const handlePushCurrentDataToSheet = async () => {
@@ -524,11 +591,11 @@ export default function App() {
     onConfirm: () => {},
   });
 
-  // Periodic background refresh (20s) when connected so multi-device edits appear automatically
+  // Periodic background refresh (10s) + focus/visibility refresh when a Sheet URL is configured
   useEffect(() => {
     if (
-      sheetStatus !== 'connected' ||
       !webAppUrl ||
+      !isValidAppsScriptUrl(webAppUrl) ||
       isAdminModalOpen ||
       isProjectModalOpen ||
       isDesignerModalOpen ||
@@ -541,15 +608,44 @@ export default function App() {
       return;
     }
 
-    const timer = window.setInterval(() => {
+    const canBackgroundPoll = () => {
+      const now = Date.now();
+      return (
+        activeWritesRef.current === 0 &&
+        now - lastWriteCompletedAtRef.current >= 3000
+      );
+    };
+
+    const triggerRefreshIfDue = () => {
+      const now = Date.now();
+      if (!canBackgroundPoll() || now - lastRefreshTimeRef.current < 3000) return;
       refreshFromGoogleSheet(webAppUrl, true).catch(() => {
         // Silent background poll
       });
-    }, 20000);
+    };
 
-    return () => window.clearInterval(timer);
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        triggerRefreshIfDue();
+      }
+    };
+
+    const timer = window.setInterval(() => {
+      if (!canBackgroundPoll()) return;
+      refreshFromGoogleSheet(webAppUrl, true).catch(() => {
+        // Silent background poll
+      });
+    }, 10000);
+
+    window.addEventListener('focus', triggerRefreshIfDue);
+    document.addEventListener('visibilitychange', handleVisibility);
+
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('focus', triggerRefreshIfDue);
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
   }, [
-    sheetStatus,
     webAppUrl,
     isAdminModalOpen,
     isProjectModalOpen,
@@ -562,7 +658,9 @@ export default function App() {
     refreshFromGoogleSheet,
   ]);
 
-  const isSheetWriteReady = sheetStatus === 'connected' && Boolean(webAppUrl);
+  const isSheetWriteReady =
+    (sheetStatus === 'connected' || sheetStatus === 'needs_setup') &&
+    Boolean(webAppUrl);
 
   // --- CRUD Operations for Admins ---
   const handleOpenAddAdmin = () => {
@@ -1333,7 +1431,7 @@ export default function App() {
         onOpenChangePassword={() => handleOpenChangePassword('admin')}
         sheetStatus={sheetStatus}
         spreadsheetTitle={spreadsheetTitle}
-        onOpenSheetsModal={() => setIsSheetsModalOpen(true)}
+        onOpenSheetsModal={() => openSheetsModal('connect')}
         onRefreshSheet={() => {
           if (webAppUrl) {
             refreshFromGoogleSheet(webAppUrl, false).catch(() => {});
@@ -1353,7 +1451,7 @@ export default function App() {
             <div className="flex items-center gap-2 shrink-0">
               <button
                 type="button"
-                onClick={() => setIsSheetsModalOpen(true)}
+                onClick={() => openSheetsModal('connect')}
                 className="px-2.5 py-1 text-[11px] font-bold bg-white hover:bg-pink-100 text-pink-800 border border-pink-300 rounded-lg transition-colors cursor-pointer"
               >
                 Sheet Settings
@@ -1399,7 +1497,7 @@ export default function App() {
             <button
               id="banner-apps-script-btn"
               type="button"
-              onClick={() => setIsSheetsModalOpen(true)}
+              onClick={() => openSheetsModal('connect')}
               className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl shadow-xs transition-colors cursor-pointer shrink-0"
             >
               <Code2 className="w-3.5 h-3.5" />
@@ -1423,10 +1521,33 @@ export default function App() {
             </div>
             <button
               type="button"
-              onClick={() => setIsSheetsModalOpen(true)}
+              onClick={() => openSheetsModal('connect')}
               className="px-4 py-2 text-xs font-bold text-white bg-orange-600 hover:bg-orange-700 rounded-xl shadow-xs transition-colors cursor-pointer shrink-0"
             >
               Fix Missing Tabs
+            </button>
+          </div>
+        )}
+
+        {webAppUrl && unfetchedTabs.length > 0 && (
+          <div className="mb-5 p-3.5 rounded-2xl bg-amber-50 border border-amber-300 text-amber-950 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-start sm:items-center gap-3">
+              <AlertCircle className="w-5 h-5 text-orange-600 shrink-0" />
+              <div>
+                <p className="text-xs font-black text-amber-950">
+                  Sheet Tab Saved, But Apps Script Is Not Fetching: <span className="font-mono">{unfetchedTabs.join(', ')}</span>
+                </p>
+                <p className="text-[11px] font-medium text-amber-900">
+                  The <span className="font-mono font-semibold">{unfetchedTabs.join(', ')}</span> tab exists in your Google Sheet, but your deployed Apps Script <span className="font-mono">doGet(e)</span> is on an older version that skips reading it. Update <span className="font-mono">Code.gs</span> and deploy a <strong>New version</strong> so all devices fetch it.
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => openSheetsModal('webapp_code')}
+              className="px-4 py-2 text-xs font-bold text-white bg-orange-600 hover:bg-orange-700 rounded-xl shadow-xs transition-colors cursor-pointer shrink-0"
+            >
+              Update Apps Script
             </button>
           </div>
         )}
@@ -1883,6 +2004,8 @@ export default function App() {
         spreadsheetTitle={spreadsheetTitle}
         spreadsheetUrl={spreadsheetUrl}
         missingTabs={missingTabs}
+        unfetchedTabs={unfetchedTabs}
+        initialTab={sheetsModalInitialTab}
         sheetStatus={sheetStatus}
         lastSyncedAt={lastSyncedAt}
         onConnectWebAppUrl={handleConnectWebAppUrl}
