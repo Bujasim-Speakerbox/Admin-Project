@@ -10,14 +10,13 @@ interface TeamMemberModalProps {
 }
 
 const COMMON_DESIGNATIONS = [
-  'Account Manager',
   'Social Media Strategist',
+  'Social Media Executive',
+  'Social Media Intern',
   'Content Creator',
   'Graphic Designer',
   'Video Editor',
-  'Creative Director',
   'Performance Marketer',
-  'Operations Coordinator',
 ];
 
 export const TeamMemberModal: React.FC<TeamMemberModalProps> = ({
@@ -138,7 +137,7 @@ export const TeamMemberModal: React.FC<TeamMemberModalProps> = ({
                 required
                 value={designation}
                 onChange={(e) => setDesignation(e.target.value)}
-                placeholder="e.g. Account Manager, Graphic Designer..."
+                placeholder="e.g. Social Media Executive, Graphic Designer..."
                 className="w-full pl-9 pr-3 py-2 text-sm bg-zinc-50 border border-zinc-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500 focus:bg-white text-black placeholder-zinc-400 font-semibold"
               />
             </div>
