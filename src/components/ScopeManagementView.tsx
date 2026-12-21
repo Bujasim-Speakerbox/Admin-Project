@@ -73,6 +73,7 @@ export const ScopeManagementView: React.FC<ScopeManagementViewProps> = ({
       'Grid Post': 0,
       Stories: 0,
       Collaterals: 0,
+      Shoot: 0,
     };
 
     projects.forEach((project) => {
@@ -226,7 +227,7 @@ export const ScopeManagementView: React.FC<ScopeManagementViewProps> = ({
                 Scope Management
               </h2>
               <p className="text-[11px] text-zinc-500 truncate">
-                List view across Creatives, Videos, Grid Post, Stories, and Collaterals
+                List view across Creatives, Videos, Grid Post, Stories, Collaterals, and Shoot
               </p>
             </div>
           </div>
@@ -243,7 +244,7 @@ export const ScopeManagementView: React.FC<ScopeManagementViewProps> = ({
         </div>
 
         {/* Interactive Single-Row Scope Breakdown Counters */}
-        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 mt-3 pt-3 border-t border-zinc-100">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 mt-3 pt-3 border-t border-zinc-100">
           {PROJECT_SCOPES.map((scope) => {
             const isActive = selectedScopeFilter === scope;
             return (
@@ -411,7 +412,7 @@ export const ScopeManagementView: React.FC<ScopeManagementViewProps> = ({
           </h3>
           <p className="text-xs text-zinc-500 max-w-md mx-auto mb-5">
             {projects.length === 0
-              ? 'Add a project and select its scopes (Creatives, Videos, Grid Post, Stories, Collaterals) to track deliverables here.'
+              ? 'Add a project and select its scopes (Creatives, Videos, Grid Post, Stories, Collaterals, Shoot) to track deliverables here.'
               : 'No projects match your current search or scope filter.'}
           </p>
           {projects.length === 0 ? (
@@ -638,7 +639,7 @@ export const ScopeManagementView: React.FC<ScopeManagementViewProps> = ({
                                       </button>
                                     </div>
 
-                                    <div className="grid grid-cols-5 gap-1.5">
+                                    <div className="grid grid-cols-3 gap-1.5">
                                       {PROJECT_SCOPES.map((scope) => {
                                         const cellKey = `${project.id}:${scope}`;
                                         const storedRaw = project.scopeDeliverables?.[scope];
@@ -860,7 +861,7 @@ export const ScopeManagementView: React.FC<ScopeManagementViewProps> = ({
                                     </button>
                                   </div>
 
-                                  <div className="grid grid-cols-5 gap-1.5">
+                                  <div className="grid grid-cols-3 gap-1.5">
                                     {PROJECT_SCOPES.map((scope) => {
                                       const cellKey = `${project.id}:${scope}`;
                                       const storedRaw = project.scopeDeliverables?.[scope];
@@ -1039,7 +1040,7 @@ export const ScopeManagementView: React.FC<ScopeManagementViewProps> = ({
                                 )}
                               </td>
 
-                              {/* 5 Scope Numeric Count Columns */}
+                              {/* 6 Scope Numeric Count Columns */}
                               {PROJECT_SCOPES.map((scope) => {
                                 const cellKey = `${project.id}:${scope}`;
                                 const storedRaw = project.scopeDeliverables?.[scope];

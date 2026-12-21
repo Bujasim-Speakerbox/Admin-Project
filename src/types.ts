@@ -19,7 +19,8 @@ export type ProjectScope =
   | 'Videos'
   | 'Grid Post'
   | 'Stories'
-  | 'Collaterals';
+  | 'Collaterals'
+  | 'Shoot';
 
 export const PROJECT_SCOPES: ProjectScope[] = [
   'Creatives',
@@ -27,6 +28,7 @@ export const PROJECT_SCOPES: ProjectScope[] = [
   'Grid Post',
   'Stories',
   'Collaterals',
+  'Shoot',
 ];
 
 export interface Project {
@@ -40,7 +42,7 @@ export interface Project {
   category?: string;
   projectType?: ProjectType; // 'social_media' or 'branding'
   billingCycle?: BillingCycle; // 1 to 30 or 31, 5 to 5, 10 to 10, 15 to 15, 20 to 20, 25 to 25
-  scopes?: ProjectScope[]; // Creatives, Videos, Grid Post, Stories, Collaterals
+  scopes?: ProjectScope[]; // Creatives, Videos, Grid Post, Stories, Collaterals, Shoot
   scopeDeliverables?: Partial<Record<ProjectScope, string>>; // Optional count/notes per scope
   startDate?: string;
   endDate?: string;
