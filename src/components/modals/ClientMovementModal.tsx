@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { X, UserCheck, UserMinus, AlertCircle } from 'lucide-react';
 import { Admin, Project, ClientMovement, ClientMovementType, ProjectType } from '../../types';
+import { DateInput } from '../DateInput';
 
 interface ClientMovementModalProps {
   isOpen: boolean;
@@ -311,12 +312,11 @@ export const ClientMovementModal: React.FC<ClientMovementModalProps> = ({
               <label className="block text-xs font-bold text-zinc-700 uppercase tracking-wider mb-1">
                 Exact Date *
               </label>
-              <input
+              <DateInput
                 id="client-date-input"
-                type="date"
                 required
                 value={date}
-                onChange={(e) => handleDateChange(e.target.value)}
+                onChange={handleDateChange}
                 className="w-full px-3 py-2 text-sm bg-zinc-50 border border-zinc-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500 focus:bg-white text-black font-semibold"
               />
             </div>

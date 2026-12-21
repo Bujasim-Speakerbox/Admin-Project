@@ -10,6 +10,7 @@ import {
   ProjectType,
   BillingCycle,
 } from '../../types';
+import { DateInput } from '../DateInput';
 
 interface ProjectModalProps {
   isOpen: boolean;
@@ -389,11 +390,10 @@ export const ProjectModal: React.FC<ProjectModalProps> = ({
               <label className="block text-xs font-bold text-zinc-700 uppercase tracking-wider mb-1">
                 Start Date
               </label>
-              <input
+              <DateInput
                 id="project-start-date-input"
-                type="date"
                 value={startDate}
-                onChange={(e) => setStartDate(e.target.value)}
+                onChange={setStartDate}
                 className="w-full px-3 py-2 text-sm bg-zinc-50 border border-zinc-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500 focus:bg-white text-black font-medium"
               />
             </div>
@@ -402,11 +402,10 @@ export const ProjectModal: React.FC<ProjectModalProps> = ({
               <label className="block text-xs font-bold text-zinc-700 uppercase tracking-wider mb-1">
                 Ending Date
               </label>
-              <input
+              <DateInput
                 id="project-end-date-input"
-                type="date"
                 value={endDate}
-                onChange={(e) => setEndDate(e.target.value)}
+                onChange={setEndDate}
                 className="w-full px-3 py-2 text-sm bg-zinc-50 border border-zinc-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500 focus:bg-white text-black font-medium"
               />
             </div>

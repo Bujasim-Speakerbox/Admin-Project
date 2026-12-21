@@ -10,6 +10,7 @@ import {
   GripVertical
 } from 'lucide-react';
 import { Admin, Project, ProjectStatus } from '../types';
+import { formatToDMY } from '../utils/dateFormat';
 
 export type KanbanDragItem =
   | { kind: 'column'; adminId: string }
@@ -61,16 +62,9 @@ export const AdminKanbanColumn: React.FC<AdminKanbanColumnProps> = ({
   const [showMenu, setShowMenu] = useState(false);
   const [hoveredCardId, setHoveredCardId] = useState<string | null>(null);
 
-  // Format date helper (e.g., Jul 30)
+  // Format date helper (dd/mm/yyyy)
   const formatDateBadge = (dateStr?: string) => {
-    if (!dateStr) return '';
-    try {
-      const d = new Date(dateStr);
-      if (isNaN(d.getTime())) return '';
-      return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-    } catch {
-      return '';
-    }
+    return formatToDMY(dateStr);
   };
 
   const formatProjectDates = (project: Project) => {
@@ -285,7 +279,7 @@ export const AdminKanbanColumn: React.FC<AdminKanbanColumnProps> = ({
                     className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-bold border shrink-0 ${getDateBadgeClass(
                       project.status
                     )}`}
-                    title={project.startDate && project.endDate ? `Start: ${project.startDate} | End: ${project.endDate}` : undefined}
+                    title={project.startDate && project.endDate ? `Start: ${formatToDMY(project.startDate)} | End: ${formatToDMY(project.endDate)}` : undefined}
                   >
                     <Clock className="w-2.5 h-2.5" />
                     <span>{formatProjectDates(project)}</span>

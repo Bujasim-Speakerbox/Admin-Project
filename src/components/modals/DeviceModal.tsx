@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { X, Smartphone, Save, Hash } from 'lucide-react';
 import { Admin, DeviceAllocation, DeviceType } from '../../types';
+import { DateInput } from '../DateInput';
 
 interface DeviceModalProps {
   isOpen: boolean;
@@ -260,12 +261,11 @@ export const DeviceModal: React.FC<DeviceModalProps> = ({
               <label className="block text-xs font-bold text-zinc-700 uppercase tracking-wider mb-1">
                 Allocation Date *
               </label>
-              <input
+              <DateInput
                 id="device-date-input"
-                type="date"
                 required
                 value={allocatedDate}
-                onChange={(e) => setAllocatedDate(e.target.value)}
+                onChange={setAllocatedDate}
                 className="w-full px-3 py-2 text-sm bg-zinc-50 border border-zinc-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500 focus:bg-white text-black font-medium"
               />
             </div>

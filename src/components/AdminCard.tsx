@@ -13,6 +13,7 @@ import {
   GripVertical
 } from 'lucide-react';
 import { Admin, Project, ProjectPriority, ProjectStatus } from '../types';
+import { formatToDMY } from '../utils/dateFormat';
 
 interface AdminCardProps {
   admin: Admin;
@@ -48,10 +49,7 @@ export const AdminCard: React.FC<AdminCardProps> = ({
   const [dragOverProjectId, setDragOverProjectId] = useState<string | null>(null);
 
   const formatDateBadge = (dateString?: string) => {
-    if (!dateString) return '';
-    const date = new Date(dateString);
-    if (isNaN(date.getTime())) return '';
-    return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+    return formatToDMY(dateString);
   };
 
   const formatProjectDates = (project: Project) => {

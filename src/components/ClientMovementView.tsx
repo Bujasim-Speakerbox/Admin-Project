@@ -22,6 +22,7 @@ import {
 import { Admin, Project, ClientMovement, ClientMovementType } from '../types';
 import { ClientMovementChart } from './ClientMovementChart';
 import { reorderStringList } from '../utils/reorder';
+import { formatToDMY } from '../utils/dateFormat';
 
 interface ClientMovementViewProps {
   movements: ClientMovement[];
@@ -145,16 +146,9 @@ export const ClientMovementView: React.FC<ClientMovementViewProps> = ({
     }
   };
 
-  // Format date like "Nov 03, 2026"
+  // Format date as dd/mm/yyyy
   const formatDateLabel = (dateStr: string) => {
-    if (!dateStr) return '';
-    try {
-      const date = new Date(dateStr);
-      if (isNaN(date.getTime())) return dateStr;
-      return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
-    } catch {
-      return dateStr;
-    }
+    return formatToDMY(dateStr);
   };
 
   // Filtered movements based on top-right option, month-wise selection, search, and admin

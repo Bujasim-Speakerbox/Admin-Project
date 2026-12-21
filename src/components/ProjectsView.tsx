@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { Admin, Project, ProjectStatus, BillingCycle } from '../types';
 import { reorderStringList } from '../utils/reorder';
+import { formatToDMY } from '../utils/dateFormat';
 
 interface ProjectsViewProps {
   projects: Project[];
@@ -115,10 +116,7 @@ export const ProjectsView: React.FC<ProjectsViewProps> = ({
   const [sortBy, setSortBy] = useState<'billing_cycle' | 'custom' | 'name' | 'admin' | 'status' | 'priority'>('billing_cycle');
 
   const formatDateBadge = (dateString?: string) => {
-    if (!dateString) return '';
-    const date = new Date(dateString);
-    if (isNaN(date.getTime())) return '';
-    return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+    return formatToDMY(dateString);
   };
 
   const formatProjectDates = (project: Project) => {

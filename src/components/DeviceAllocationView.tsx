@@ -20,6 +20,7 @@ import {
   Columns,
 } from 'lucide-react';
 import { Admin, DeviceAllocation, DeviceType } from '../types';
+import { formatToDMY } from '../utils/dateFormat';
 
 interface DeviceAllocationViewProps {
   devices: DeviceAllocation[];
@@ -918,8 +919,8 @@ export const DeviceAllocationView: React.FC<DeviceAllocationViewProps> = ({
                   {device.allocatedDate && (
                     <div className="text-right shrink-0">
                       <span className="text-[10px] text-zinc-400 font-bold uppercase block">Since</span>
-                      <span className="text-[11px] text-zinc-600 font-semibold">
-                        {device.allocatedDate}
+                      <span className="text-[11px] text-zinc-600 font-semibold tabular-nums">
+                        {formatToDMY(device.allocatedDate)}
                       </span>
                     </div>
                   )}
@@ -1055,8 +1056,8 @@ export const DeviceAllocationView: React.FC<DeviceAllocationViewProps> = ({
                       </td>
 
                       {/* Date */}
-                      <td className="px-5 py-4 whitespace-nowrap text-zinc-600 font-medium">
-                        {device.allocatedDate || '—'}
+                      <td className="px-5 py-4 whitespace-nowrap text-zinc-600 font-medium tabular-nums">
+                        {device.allocatedDate ? formatToDMY(device.allocatedDate) : '—'}
                       </td>
 
                       {/* Actions */}
