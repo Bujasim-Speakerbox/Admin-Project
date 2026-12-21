@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ListChecks,
   Search,
@@ -16,6 +16,85 @@ import {
   ProjectScope,
   PROJECT_SCOPES,
 } from '../types';
+
+interface StickyScopeTableProps {
+  stickyTop: number;
+  children: React.ReactNode;
+}
+
+const ScopeTableColGroup: React.FC = () => (
+  <colgroup>
+    <col className="w-[26%]" />
+    <col className="w-[15%]" />
+    {PROJECT_SCOPES.map((scope) => (
+      <col key={scope} className="w-[8.5%]" />
+    ))}
+    <col className="w-[8%]" />
+  </colgroup>
+);
+
+const StickyScopeTable: React.FC<StickyScopeTableProps> = ({ stickyTop, children }) => {
+  const headerScrollRef = useRef<HTMLDivElement>(null);
+  const bodyScrollRef = useRef<HTMLDivElement>(null);
+
+  const handleBodyScroll = () => {
+    if (headerScrollRef.current && bodyScrollRef.current) {
+      headerScrollRef.current.scrollLeft = bodyScrollRef.current.scrollLeft;
+    }
+  };
+
+  return (
+    <div className="bg-white border border-zinc-200 rounded-2xl shadow-xs">
+      {/* Sticky header border bar that stays pinned below the navbar for this section */}
+      <div
+        style={{ top: stickyTop }}
+        className="sticky z-20 bg-zinc-50 border-b-2 border-zinc-300 rounded-t-2xl shadow-sm"
+      >
+        <div ref={headerScrollRef} className="overflow-hidden rounded-t-2xl">
+          <table className="w-full min-w-[920px] text-left border-collapse table-fixed">
+            <ScopeTableColGroup />
+            <thead>
+              <tr className="text-xs font-bold text-zinc-700">
+                <th scope="col" className="py-3 px-4">
+                  Project Name
+                </th>
+                <th scope="col" className="py-3 px-4">
+                  Assigned Admin
+                </th>
+                {PROJECT_SCOPES.map((scope) => (
+                  <th
+                    key={scope}
+                    scope="col"
+                    className="py-3 px-2 text-center whitespace-nowrap"
+                  >
+                    {scope}
+                  </th>
+                ))}
+                <th scope="col" className="py-3 px-4 text-right whitespace-nowrap">
+                  Actions
+                </th>
+              </tr>
+            </thead>
+          </table>
+        </div>
+      </div>
+
+      {/* Horizontally scrollable body kept in lockstep with the sticky header */}
+      <div
+        ref={bodyScrollRef}
+        onScroll={handleBodyScroll}
+        className="overflow-x-auto rounded-b-2xl"
+      >
+        <table className="w-full min-w-[920px] text-left border-collapse table-fixed">
+          <ScopeTableColGroup />
+          <tbody className="divide-y divide-zinc-200 text-xs">
+            {children}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+};
 
 interface ScopeManagementViewProps {
   projects: Project[];
@@ -63,6 +142,26 @@ export const ScopeManagementView: React.FC<ScopeManagementViewProps> = ({
   const [dragOverAdminId, setDragOverAdminId] = useState<string | null>(null);
   const [draftCounts, setDraftCounts] = useState<Record<string, string>>({});
   const [sortMode, setSortMode] = useState<'alphabetical' | 'custom'>('alphabetical');
+  const [navbarHeight, setNavbarHeight] = useState<number>(0);
+
+  useEffect(() => {
+    const navbar = document.getElementById('main-navbar');
+    if (!navbar) return;
+
+    const updateHeight = () => {
+      setNavbarHeight(Math.round(navbar.getBoundingClientRect().height));
+    };
+
+    updateHeight();
+    const observer = new ResizeObserver(updateHeight);
+    observer.observe(navbar);
+    window.addEventListener('resize', updateHeight);
+
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', updateHeight);
+    };
+  }, []);
 
   const effectiveSearch = (localSearch || globalSearchQuery).trim().toLowerCase();
 
@@ -958,32 +1057,7 @@ export const ScopeManagementView: React.FC<ScopeManagementViewProps> = ({
                     })()}
                   </div>
                 ) : (
-                <div className="bg-white border border-zinc-200 rounded-2xl shadow-xs overflow-hidden">
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-left border-collapse">
-                      <thead>
-                        <tr className="bg-zinc-50 border-b border-zinc-200 text-xs font-bold text-zinc-700">
-                          <th scope="col" className="py-3 px-4 min-w-[230px]">
-                            Project Name
-                          </th>
-                          <th scope="col" className="py-3 px-4 min-w-[140px]">
-                            Assigned Admin
-                          </th>
-                          {PROJECT_SCOPES.map((scope) => (
-                            <th
-                              key={scope}
-                              scope="col"
-                              className="py-3 px-3 text-center whitespace-nowrap min-w-[105px]"
-                            >
-                              {scope}
-                            </th>
-                          ))}
-                          <th scope="col" className="py-3 px-4 text-right whitespace-nowrap">
-                            Actions
-                          </th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-zinc-200 text-xs">
+                <StickyScopeTable stickyTop={navbarHeight}>
                         {section.items.map((project) => {
                           const admin = admins.find((a) => a.id === project.adminId);
                           const projectScopes = Array.isArray(project.scopes) ? project.scopes : [];
@@ -1066,7 +1140,7 @@ export const ScopeManagementView: React.FC<ScopeManagementViewProps> = ({
                                 };
 
                                 return (
-                                  <td key={scope} className="py-2.5 px-3 text-center whitespace-nowrap">
+                                  <td key={scope} className="py-2.5 px-2 text-center whitespace-nowrap">
                                     <input
                                       id={`scope-cell-${project.id}-${scope.toLowerCase().replace(/\s+/g, '-')}`}
                                       type="number"
@@ -1138,10 +1212,7 @@ export const ScopeManagementView: React.FC<ScopeManagementViewProps> = ({
                             </tr>
                           );
                         })}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
+                </StickyScopeTable>
                 )}
               </section>
             ))}
