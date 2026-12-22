@@ -8,6 +8,7 @@ interface ConfirmDeleteModalProps {
   title: string;
   description: string;
   sheetImpactNote?: string;
+  confirmLabel?: string;
 }
 
 export const ConfirmDeleteModal: React.FC<ConfirmDeleteModalProps> = ({
@@ -17,6 +18,7 @@ export const ConfirmDeleteModal: React.FC<ConfirmDeleteModalProps> = ({
   title,
   description,
   sheetImpactNote,
+  confirmLabel = 'Delete',
 }) => {
   if (!isOpen) return null;
 
@@ -53,7 +55,7 @@ export const ConfirmDeleteModal: React.FC<ConfirmDeleteModalProps> = ({
               className="px-4 py-2 text-xs font-bold text-white bg-pink-600 hover:bg-pink-700 rounded-lg shadow-sm transition-all cursor-pointer w-full flex items-center justify-center gap-1.5"
             >
               <Trash2 className="w-4 h-4" />
-              <span>Delete</span>
+              <span>{confirmLabel}</span>
             </button>
           </div>
         </div>

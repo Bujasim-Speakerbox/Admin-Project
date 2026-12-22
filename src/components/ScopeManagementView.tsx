@@ -14,28 +14,36 @@ import {
   Admin,
   Project,
   ProjectScope,
-  PROJECT_SCOPES,
+  ProjectType,
+  SOCIAL_MEDIA_SCOPES,
+  BRANDING_SCOPES,
+  getScopesForProjectType,
 } from '../types';
 
 interface StickyScopeTableProps {
   stickyTop: number;
+  scopes: ProjectScope[];
   children: React.ReactNode;
 }
 
-const ScopeTableColGroup: React.FC = () => (
-  <colgroup>
-    <col className="w-[26%]" />
-    <col className="w-[15%]" />
-    {PROJECT_SCOPES.map((scope) => (
-      <col key={scope} className="w-[8.5%]" />
-    ))}
-    <col className="w-[8%]" />
-  </colgroup>
-);
+const ScopeTableColGroup: React.FC<{ scopes: ProjectScope[] }> = ({ scopes }) => {
+  const isCompactBranding = scopes.length === 2;
+  return (
+    <colgroup>
+      <col className={isCompactBranding ? 'w-[34%]' : 'w-[26%]'} />
+      <col className={isCompactBranding ? 'w-[20%]' : 'w-[15%]'} />
+      {scopes.map((scope) => (
+        <col key={scope} className={isCompactBranding ? 'w-[18%]' : 'w-[8.5%]'} />
+      ))}
+      <col className={isCompactBranding ? 'w-[10%]' : 'w-[8%]'} />
+    </colgroup>
+  );
+};
 
-const StickyScopeTable: React.FC<StickyScopeTableProps> = ({ stickyTop, children }) => {
+const StickyScopeTable: React.FC<StickyScopeTableProps> = ({ stickyTop, scopes, children }) => {
   const headerScrollRef = useRef<HTMLDivElement>(null);
   const bodyScrollRef = useRef<HTMLDivElement>(null);
+  const minWidthClass = scopes.length === 2 ? 'min-w-[680px]' : 'min-w-[920px]';
 
   const handleBodyScroll = () => {
     if (headerScrollRef.current && bodyScrollRef.current) {
@@ -51,8 +59,8 @@ const StickyScopeTable: React.FC<StickyScopeTableProps> = ({ stickyTop, children
         className="sticky z-20 bg-zinc-50 border-b-2 border-zinc-300 rounded-t-2xl shadow-sm"
       >
         <div ref={headerScrollRef} className="overflow-hidden rounded-t-2xl">
-          <table className="w-full min-w-[920px] text-left border-collapse table-fixed">
-            <ScopeTableColGroup />
+          <table className={`w-full ${minWidthClass} text-left border-collapse table-fixed`}>
+            <ScopeTableColGroup scopes={scopes} />
             <thead>
               <tr className="text-xs font-bold text-zinc-700">
                 <th scope="col" className="py-3 px-4">
@@ -61,7 +69,7 @@ const StickyScopeTable: React.FC<StickyScopeTableProps> = ({ stickyTop, children
                 <th scope="col" className="py-3 px-4">
                   Assigned Admin
                 </th>
-                {PROJECT_SCOPES.map((scope) => (
+                {scopes.map((scope) => (
                   <th
                     key={scope}
                     scope="col"
@@ -85,8 +93,8 @@ const StickyScopeTable: React.FC<StickyScopeTableProps> = ({ stickyTop, children
         onScroll={handleBodyScroll}
         className="overflow-x-auto rounded-b-2xl"
       >
-        <table className="w-full min-w-[920px] text-left border-collapse table-fixed">
-          <ScopeTableColGroup />
+        <table className={`w-full ${minWidthClass} text-left border-collapse table-fixed`}>
+          <ScopeTableColGroup scopes={scopes} />
           <tbody className="divide-y divide-zinc-200 text-xs">
             {children}
           </tbody>
@@ -173,11 +181,14 @@ export const ScopeManagementView: React.FC<ScopeManagementViewProps> = ({
       Stories: 0,
       Collaterals: 0,
       Shoot: 0,
+      'Logo Designs': 0,
+      Deliverables: 0,
     };
 
     projects.forEach((project) => {
       const projectScopes = Array.isArray(project.scopes) ? project.scopes : [];
-      PROJECT_SCOPES.forEach((scope) => {
+      const typeScopes = getScopesForProjectType(project.projectType);
+      typeScopes.forEach((scope) => {
         const numericVal = parseInt(project.scopeDeliverables?.[scope] || '', 10);
         if (!isNaN(numericVal) && numericVal > 0) {
           counts[scope] += numericVal;
@@ -194,6 +205,8 @@ export const ScopeManagementView: React.FC<ScopeManagementViewProps> = ({
     const matches = projects.filter((project) => {
       const admin = admins.find((a) => a.id === project.adminId);
       const projectScopes = Array.isArray(project.scopes) ? project.scopes : [];
+      const typeScopes = getScopesForProjectType(project.projectType);
+      const activeTypeScopes = projectScopes.filter((s) => typeScopes.includes(s));
 
       if (selectedAdminId !== 'all' && project.adminId !== selectedAdminId) {
         return false;
@@ -209,24 +222,25 @@ export const ScopeManagementView: React.FC<ScopeManagementViewProps> = ({
       }
 
       if (selectedScopeFilter === 'assigned') {
-        if (projectScopes.length === 0) return false;
+        if (activeTypeScopes.length === 0) return false;
       } else if (selectedScopeFilter === 'unassigned') {
-        if (projectScopes.length > 0) return false;
+        if (activeTypeScopes.length > 0) return false;
       } else if (
         selectedScopeFilter !== 'all' &&
-        !projectScopes.includes(selectedScopeFilter as ProjectScope)
+        !activeTypeScopes.includes(selectedScopeFilter as ProjectScope)
       ) {
         return false;
       }
 
       if (effectiveSearch) {
-        const deliverableValues = project.scopeDeliverables
-          ? Object.values(project.scopeDeliverables).filter(Boolean).join(' ')
-          : '';
+        const deliverableValues = typeScopes
+          .map((s) => project.scopeDeliverables?.[s])
+          .filter(Boolean)
+          .join(' ');
         const haystack = [
           project.name,
           admin?.name,
-          projectScopes.join(' '),
+          activeTypeScopes.join(' '),
           deliverableValues,
         ]
           .filter(Boolean)
@@ -326,7 +340,7 @@ export const ScopeManagementView: React.FC<ScopeManagementViewProps> = ({
                 Scope Management
               </h2>
               <p className="text-[11px] text-zinc-500 truncate">
-                List view across Creatives, Videos, Grid Post, Stories, Collaterals, and Shoot
+                Social Media: Creatives, Videos, Grid Post, Stories, Collaterals, Shoot · Branding: Logo Designs, Deliverables
               </p>
             </div>
           </div>
@@ -342,35 +356,91 @@ export const ScopeManagementView: React.FC<ScopeManagementViewProps> = ({
           </button>
         </div>
 
-        {/* Interactive Single-Row Scope Breakdown Counters */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 mt-3 pt-3 border-t border-zinc-100">
-          {PROJECT_SCOPES.map((scope) => {
-            const isActive = selectedScopeFilter === scope;
-            return (
-              <button
-                key={scope}
-                id={`scope-summary-filter-${scope.toLowerCase().replace(/\s+/g, '-')}`}
-                type="button"
-                onClick={() => setSelectedScopeFilter(isActive ? 'all' : scope)}
-                className={`flex items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 border transition-all cursor-pointer ${
-                  isActive
-                    ? 'bg-orange-50 border-orange-400 ring-1 ring-orange-200 text-orange-800'
-                    : 'bg-zinc-50 border-zinc-200 hover:border-orange-300'
-                }`}
-              >
-                <span
-                  className={`text-xs font-bold truncate ${
-                    isActive ? 'text-orange-700' : 'text-zinc-600'
-                  }`}
-                >
-                  {scope}
-                </span>
-                <span className="text-sm font-black text-black tabular-nums shrink-0">
-                  {scopeCounts[scope]}
-                </span>
-              </button>
-            );
-          })}
+        {/* Interactive Scope Breakdown Counters */}
+        <div className="mt-3 pt-3 border-t border-zinc-100 space-y-2.5">
+          {selectedType !== 'branding' && (
+            <div className="space-y-1.5">
+              {selectedType === 'all' && (
+                <div className="flex items-center gap-1.5">
+                  <span className="w-1.5 h-1.5 rounded-full bg-orange-500 shrink-0" />
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-500">
+                    Social Media Scopes
+                  </span>
+                </div>
+              )}
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+                {SOCIAL_MEDIA_SCOPES.map((scope) => {
+                  const isActive = selectedScopeFilter === scope;
+                  return (
+                    <button
+                      key={scope}
+                      id={`scope-summary-filter-${scope.toLowerCase().replace(/\s+/g, '-')}`}
+                      type="button"
+                      onClick={() => setSelectedScopeFilter(isActive ? 'all' : scope)}
+                      className={`flex items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 border transition-all cursor-pointer ${
+                        isActive
+                          ? 'bg-orange-50 border-orange-400 ring-1 ring-orange-200 text-orange-800'
+                          : 'bg-zinc-50 border-zinc-200 hover:border-orange-300'
+                      }`}
+                    >
+                      <span
+                        className={`text-xs font-bold truncate ${
+                          isActive ? 'text-orange-700' : 'text-zinc-600'
+                        }`}
+                      >
+                        {scope}
+                      </span>
+                      <span className="text-sm font-black text-black tabular-nums shrink-0">
+                        {scopeCounts[scope]}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {selectedType !== 'social_media' && (
+            <div className="space-y-1.5">
+              {selectedType === 'all' && (
+                <div className="flex items-center gap-1.5">
+                  <span className="w-1.5 h-1.5 rounded-full bg-pink-500 shrink-0" />
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-500">
+                    Branding Scopes
+                  </span>
+                </div>
+              )}
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+                {BRANDING_SCOPES.map((scope) => {
+                  const isActive = selectedScopeFilter === scope;
+                  return (
+                    <button
+                      key={scope}
+                      id={`scope-summary-filter-${scope.toLowerCase().replace(/\s+/g, '-')}`}
+                      type="button"
+                      onClick={() => setSelectedScopeFilter(isActive ? 'all' : scope)}
+                      className={`flex items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 border transition-all cursor-pointer ${
+                        isActive
+                          ? 'bg-pink-50 border-pink-400 ring-1 ring-pink-200 text-pink-800'
+                          : 'bg-zinc-50 border-zinc-200 hover:border-pink-300'
+                      }`}
+                    >
+                      <span
+                        className={`text-xs font-bold truncate ${
+                          isActive ? 'text-pink-700' : 'text-zinc-600'
+                        }`}
+                      >
+                        {scope}
+                      </span>
+                      <span className="text-sm font-black text-black tabular-nums shrink-0">
+                        {scopeCounts[scope]}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </div>
       </div>
 
@@ -412,11 +482,24 @@ export const ScopeManagementView: React.FC<ScopeManagementViewProps> = ({
             <option value="all">All Scopes ({projects.length})</option>
             <option value="assigned">With Scope Assigned</option>
             <option value="unassigned">No Scope Assigned</option>
-            {PROJECT_SCOPES.map((scope) => (
-              <option key={scope} value={scope}>
-                {scope} ({scopeCounts[scope]})
-              </option>
-            ))}
+            {selectedType !== 'branding' && (
+              <optgroup label="Social Media Scopes">
+                {SOCIAL_MEDIA_SCOPES.map((scope) => (
+                  <option key={scope} value={scope}>
+                    {scope} ({scopeCounts[scope]})
+                  </option>
+                ))}
+              </optgroup>
+            )}
+            {selectedType !== 'social_media' && (
+              <optgroup label="Branding Scopes">
+                {BRANDING_SCOPES.map((scope) => (
+                  <option key={scope} value={scope}>
+                    {scope} ({scopeCounts[scope]})
+                  </option>
+                ))}
+              </optgroup>
+            )}
           </select>
 
           <select
@@ -436,7 +519,21 @@ export const ScopeManagementView: React.FC<ScopeManagementViewProps> = ({
           <select
             id="scope-type-filter"
             value={selectedType}
-            onChange={(e) => setSelectedType(e.target.value)}
+            onChange={(e) => {
+              const nextType = e.target.value;
+              setSelectedType(nextType);
+              if (
+                selectedScopeFilter !== 'all' &&
+                selectedScopeFilter !== 'assigned' &&
+                selectedScopeFilter !== 'unassigned' &&
+                nextType !== 'all'
+              ) {
+                const allowed = getScopesForProjectType(nextType as ProjectType);
+                if (!allowed.includes(selectedScopeFilter as ProjectScope)) {
+                  setSelectedScopeFilter('all');
+                }
+              }
+            }}
             className="text-xs bg-zinc-50 border border-zinc-300 rounded-xl px-3 py-2 text-black font-semibold focus:outline-none focus:ring-2 focus:ring-orange-500 cursor-pointer"
           >
             <option value="all">All Project Types</option>
@@ -511,7 +608,7 @@ export const ScopeManagementView: React.FC<ScopeManagementViewProps> = ({
           </h3>
           <p className="text-xs text-zinc-500 max-w-md mx-auto mb-5">
             {projects.length === 0
-              ? 'Add a project and select its scopes (Creatives, Videos, Grid Post, Stories, Collaterals, Shoot) to track deliverables here.'
+              ? 'Add a project and select its scopes (Social Media: Creatives, Videos, Grid Post, Stories, Collaterals, Shoot; Branding: Logo Designs, Deliverables) to track deliverables here.'
               : 'No projects match your current search or scope filter.'}
           </p>
           {projects.length === 0 ? (
@@ -546,12 +643,14 @@ export const ScopeManagementView: React.FC<ScopeManagementViewProps> = ({
               title: 'Social Media Projects',
               items: socialMediaProjects,
               accentDot: 'bg-orange-500',
+              scopes: SOCIAL_MEDIA_SCOPES as ProjectScope[],
             },
             {
               id: 'scope-branding-section',
               title: 'Branding / One-time Projects',
               items: brandingProjects,
               accentDot: 'bg-pink-500',
+              scopes: BRANDING_SCOPES as ProjectScope[],
             },
           ]
             .filter((section) => section.items.length > 0)
@@ -738,8 +837,8 @@ export const ScopeManagementView: React.FC<ScopeManagementViewProps> = ({
                                       </button>
                                     </div>
 
-                                    <div className="grid grid-cols-3 gap-1.5">
-                                      {PROJECT_SCOPES.map((scope) => {
+                                    <div className={`grid gap-1.5 ${section.scopes.length === 2 ? 'grid-cols-2' : 'grid-cols-3'}`}>
+                                      {section.scopes.map((scope) => {
                                         const cellKey = `${project.id}:${scope}`;
                                         const storedRaw = project.scopeDeliverables?.[scope];
                                         const fallbackFromLegacy =
@@ -960,8 +1059,8 @@ export const ScopeManagementView: React.FC<ScopeManagementViewProps> = ({
                                     </button>
                                   </div>
 
-                                  <div className="grid grid-cols-3 gap-1.5">
-                                    {PROJECT_SCOPES.map((scope) => {
+                                  <div className={`grid gap-1.5 ${section.scopes.length === 2 ? 'grid-cols-2' : 'grid-cols-3'}`}>
+                                    {section.scopes.map((scope) => {
                                       const cellKey = `${project.id}:${scope}`;
                                       const storedRaw = project.scopeDeliverables?.[scope];
                                       const fallbackFromLegacy =
@@ -1057,7 +1156,7 @@ export const ScopeManagementView: React.FC<ScopeManagementViewProps> = ({
                     })()}
                   </div>
                 ) : (
-                <StickyScopeTable stickyTop={navbarHeight}>
+                <StickyScopeTable stickyTop={navbarHeight} scopes={section.scopes}>
                         {section.items.map((project) => {
                           const admin = admins.find((a) => a.id === project.adminId);
                           const projectScopes = Array.isArray(project.scopes) ? project.scopes : [];
@@ -1114,8 +1213,8 @@ export const ScopeManagementView: React.FC<ScopeManagementViewProps> = ({
                                 )}
                               </td>
 
-                              {/* 6 Scope Numeric Count Columns */}
-                              {PROJECT_SCOPES.map((scope) => {
+                              {/* Scope Numeric Count Columns */}
+                              {section.scopes.map((scope) => {
                                 const cellKey = `${project.id}:${scope}`;
                                 const storedRaw = project.scopeDeliverables?.[scope];
                                 const fallbackFromLegacy =

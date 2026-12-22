@@ -14,7 +14,7 @@ export type BillingCycle =
   | '20 to 20'
   | '25 to 25';
 
-export type ProjectScope =
+export type SocialMediaScope =
   | 'Creatives'
   | 'Videos'
   | 'Grid Post'
@@ -22,7 +22,13 @@ export type ProjectScope =
   | 'Collaterals'
   | 'Shoot';
 
-export const PROJECT_SCOPES: ProjectScope[] = [
+export type BrandingScope =
+  | 'Logo Designs'
+  | 'Deliverables';
+
+export type ProjectScope = SocialMediaScope | BrandingScope;
+
+export const SOCIAL_MEDIA_SCOPES: SocialMediaScope[] = [
   'Creatives',
   'Videos',
   'Grid Post',
@@ -30,6 +36,20 @@ export const PROJECT_SCOPES: ProjectScope[] = [
   'Collaterals',
   'Shoot',
 ];
+
+export const BRANDING_SCOPES: BrandingScope[] = [
+  'Logo Designs',
+  'Deliverables',
+];
+
+export const PROJECT_SCOPES: ProjectScope[] = [
+  ...SOCIAL_MEDIA_SCOPES,
+  ...BRANDING_SCOPES,
+];
+
+export function getScopesForProjectType(projectType?: ProjectType): ProjectScope[] {
+  return projectType === 'branding' ? BRANDING_SCOPES : SOCIAL_MEDIA_SCOPES;
+}
 
 export interface Project {
   id: string;
@@ -42,7 +62,7 @@ export interface Project {
   category?: string;
   projectType?: ProjectType; // 'social_media' or 'branding'
   billingCycle?: BillingCycle; // 1 to 30 or 31, 5 to 5, 10 to 10, 15 to 15, 20 to 20, 25 to 25
-  scopes?: ProjectScope[]; // Creatives, Videos, Grid Post, Stories, Collaterals, Shoot
+  scopes?: ProjectScope[]; // Social Media: Creatives..Shoot | Branding: Logo Designs, Deliverables
   scopeDeliverables?: Partial<Record<ProjectScope, string>>; // Optional count/notes per scope
   startDate?: string;
   endDate?: string;

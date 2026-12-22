@@ -358,7 +358,7 @@ export const AdminCard: React.FC<AdminCardProps> = ({
                           id={`delete-project-${project.id}`}
                           onClick={() => onDeleteProject(project.id)}
                           className="p-1.5 text-zinc-500 hover:text-pink-600 rounded-md hover:bg-pink-50 transition-colors cursor-pointer"
-                          title="Delete Project"
+                          title="Remove from Admin (keeps scopes)"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -431,7 +431,7 @@ export const AdminCard: React.FC<AdminCardProps> = ({
                             id={`delete-project-${project.id}`}
                             onClick={() => onDeleteProject(project.id)}
                             className="p-1 text-zinc-500 hover:text-pink-600 rounded hover:bg-pink-50 transition-colors cursor-pointer"
-                            title="Delete Project"
+                            title="Remove from Admin (keeps scopes)"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>

@@ -6,6 +6,7 @@ import {
   ProjectPriority,
   ProjectScope,
   PROJECT_SCOPES,
+  getScopesForProjectType,
   ProjectStatus,
   ProjectType,
   BillingCycle,
@@ -142,7 +143,9 @@ export const ProjectModal: React.FC<ProjectModalProps> = ({
     }));
   };
 
-  const hasAnyScopeCount = PROJECT_SCOPES.some((scope) => {
+  const currentTypeScopes = getScopesForProjectType(projectType);
+
+  const hasAnyScopeCount = currentTypeScopes.some((scope) => {
     const num = parseInt(scopeDeliverables[scope] || '', 10);
     return !isNaN(num) && num > 0;
   });
@@ -153,7 +156,7 @@ export const ProjectModal: React.FC<ProjectModalProps> = ({
 
     const activeScopes: ProjectScope[] = [];
     const cleanedDeliverables: Partial<Record<ProjectScope, string>> = {};
-    PROJECT_SCOPES.forEach((scope) => {
+    currentTypeScopes.forEach((scope) => {
       const num = parseInt((scopeDeliverables[scope] || '').trim(), 10);
       if (!isNaN(num) && num > 0) {
         activeScopes.push(scope);
@@ -266,11 +269,9 @@ export const ProjectModal: React.FC<ProjectModalProps> = ({
               onChange={(e) => setAdminId(e.target.value)}
               className="w-full px-3 py-2 text-sm bg-zinc-50 border border-zinc-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500 focus:bg-white text-black font-semibold cursor-pointer"
             >
-              {admins.length === 0 && (
-                <option value="" className="bg-white text-zinc-500">
-                  -- Unassigned (No Admins Created Yet) --
-                </option>
-              )}
+              <option value="" className="bg-white text-zinc-500">
+                {admins.length === 0 ? '-- Unassigned (No Admins Created Yet) --' : '-- Unassigned --'}
+              </option>
               {admins.map((admin) => (
                 <option key={admin.id} value={admin.id} className="bg-white text-black">
                   {admin.name} ({admin.department})
@@ -347,8 +348,8 @@ export const ProjectModal: React.FC<ProjectModalProps> = ({
               )}
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-              {PROJECT_SCOPES.map((scope) => {
+            <div className={`grid gap-2 ${projectType === 'branding' ? 'grid-cols-2' : 'grid-cols-2 sm:grid-cols-3'}`}>
+              {currentTypeScopes.map((scope) => {
                 const inputId = `project-scope-qty-${scope.toLowerCase().replace(/\s+/g, '-')}`;
                 const val = scopeDeliverables[scope] || '';
                 const hasValue = parseInt(val, 10) > 0;
@@ -381,7 +382,9 @@ export const ProjectModal: React.FC<ProjectModalProps> = ({
               })}
             </div>
             <p className="text-[11px] text-zinc-500 mt-1">
-              Enter scope counts for Scope Management (hidden on Admins &amp; Assignments).
+              {projectType === 'branding'
+                ? 'Enter Branding scope counts (Logo Designs & Deliverables) for Scope Management.'
+                : 'Enter scope counts for Scope Management (hidden on Admins & Assignments).'}
             </p>
           </div>
 

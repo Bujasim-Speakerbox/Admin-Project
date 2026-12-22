@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import {
   SHEET_TABS,
   isValidAppsScriptUrl,
@@ -582,12 +582,14 @@ export default function App() {
     title: string;
     description: string;
     sheetImpactNote?: string;
+    confirmLabel?: string;
     onConfirm: () => void;
   }>({
     isOpen: false,
     title: '',
     description: '',
     sheetImpactNote: undefined,
+    confirmLabel: undefined,
     onConfirm: () => {},
   });
 
@@ -707,13 +709,16 @@ export default function App() {
       setDeleteModalConfig({
         isOpen: true,
         title: `Delete Admin "${admin.name}"?`,
-        description: `Are you sure you want to delete ${admin.name}? This will remove the admin and delete their ${adminProjects.length} assigned project(s).`,
+        description: `Are you sure you want to delete ${admin.name}? This will remove the admin and delete their ${adminProjects.length} project(s) from the Admins board and All Projects Directory, while keeping their scopes intact in Scope Management (as Unassigned).`,
         sheetImpactNote: isSheetWriteReady
           ? `This will also update the "${SHEET_TABS.ADMINS}" and "${SHEET_TABS.PROJECTS}" tabs in Google Sheet "${spreadsheetTitle}".`
           : undefined,
+        confirmLabel: 'Delete',
         onConfirm: () => {
           const nextAdmins = admins.filter((a) => a.id !== adminId);
-          const nextProjects = projects.filter((p) => p.adminId !== adminId);
+          const nextProjects = projects.map((p) =>
+            p.adminId === adminId ? { ...p, adminId: '' } : p
+          );
           setAdmins(nextAdmins);
           setProjects(nextProjects);
           if (isSheetWriteReady) {
@@ -775,10 +780,11 @@ export default function App() {
       setDeleteModalConfig({
         isOpen: true,
         title: `Delete Project "${project.name}"?`,
-        description: `Are you sure you want to delete the project "${project.name}"? This will permanently remove the project from both "Admins & Assignments" and the "All Projects Directory".`,
+        description: `Are you sure you want to delete the project "${project.name}"? This will permanently remove the project from Admins & Assignments, Scope Management, and the All Projects Directory.`,
         sheetImpactNote: isSheetWriteReady
           ? `This will also update the "${SHEET_TABS.PROJECTS}" and "${SHEET_TABS.MOVEMENTS}" tabs in Google Sheet "${spreadsheetTitle}".`
           : undefined,
+        confirmLabel: 'Delete',
         onConfirm: () => {
           const nextProjects = projects.filter((p) => p.id !== projectId);
           const nextMovements = movements.filter((m) => m.projectId !== projectId);
@@ -790,6 +796,38 @@ export default function App() {
             runSheetWrite(
               writeProjectsAndMovementsToSheet(webAppUrl, nextProjects, nextMovements),
               'deleting project'
+            );
+          }
+        },
+      });
+    });
+  };
+
+  const handleRemoveProjectFromAdmin = (projectId: string) => {
+    requireAdminAuth(() => {
+      const project = projects.find((p) => p.id === projectId);
+      if (!project) return;
+      const admin = admins.find((a) => a.id === project.adminId);
+      const adminLabel = admin ? admin.name : 'this admin';
+
+      setDeleteModalConfig({
+        isOpen: true,
+        title: `Remove "${project.name}" from ${adminLabel}?`,
+        description: `This will remove "${project.name}" from ${adminLabel} and delete it from the All Projects Directory, while keeping the project and all its scopes intact in Scope Management (as Unassigned). You can reassign it to an admin later from Scope Management.`,
+        sheetImpactNote: isSheetWriteReady
+          ? `This will unassign the project in the "${SHEET_TABS.PROJECTS}" tab of Google Sheet "${spreadsheetTitle}" and preserve its scopes.`
+          : undefined,
+        confirmLabel: 'Remove',
+        onConfirm: () => {
+          const nextProjects = projects.map((p) =>
+            p.id === projectId ? { ...p, adminId: '' } : p
+          );
+          setProjects(nextProjects);
+          localStorage.setItem(STORAGE_KEYS.PROJECTS, JSON.stringify(nextProjects));
+          if (isSheetWriteReady) {
+            runSheetWrite(
+              writeProjectsToSheet(webAppUrl, nextProjects),
+              'removing project from admin'
             );
           }
         },
@@ -1399,9 +1437,16 @@ export default function App() {
     });
   };
 
+  // Projects currently assigned to an existing admin (shown on Admins board & All Projects Directory).
+  // Unassigned projects remain in `projects` so their scopes stay intact in Scope Management.
+  const assignedProjects = useMemo(() => {
+    const adminIds = new Set(admins.map((a) => a.id));
+    return projects.filter((p) => Boolean(p.adminId) && adminIds.has(p.adminId));
+  }, [projects, admins]);
+
   // Filtered admins according to search query
   const filteredAdmins = admins.filter((admin) => {
-    const adminProjects = projects.filter((p) => p.adminId === admin.id);
+    const adminProjects = assignedProjects.filter((p) => p.adminId === admin.id);
     const matchesName = admin.name.toLowerCase().includes(searchQuery.toLowerCase());
     const matchesDept = admin.department.toLowerCase().includes(searchQuery.toLowerCase());
     const matchesProject = adminProjects.some((p) =>
@@ -1554,7 +1599,7 @@ export default function App() {
 
         {/* Statistics Bar (shown only in Admins & Assignments and All Projects Directory) */}
         {(activeTab === 'admins' || activeTab === 'projects') && (
-          <StatsBar admins={admins} projects={projects} />
+          <StatsBar admins={admins} projects={assignedProjects} />
         )}
 
         {/* Tab 1: Admins Overview & Assignments */}
@@ -1649,7 +1694,7 @@ export default function App() {
                       <div className="flex items-center gap-2">
                         <h3 className="text-base font-black text-black">Social Media Projects</h3>
                         <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-orange-50 text-orange-700 border border-orange-200">
-                          {projects.filter((p) => p.projectType !== 'branding').length} Projects
+                          {assignedProjects.filter((p) => p.projectType !== 'branding').length} Projects
                         </span>
                       </div>
                       <p className="text-xs font-medium text-zinc-500 mt-0.5">
@@ -1661,13 +1706,13 @@ export default function App() {
                   {adminViewMode === 'kanban' ? (
                     <AdminKanbanBoard
                       admins={filteredAdmins}
-                      projects={projects.filter((p) => p.projectType !== 'branding')}
+                      projects={assignedProjects.filter((p) => p.projectType !== 'branding')}
                       projectType="social_media"
                       onEditAdmin={handleEditAdmin}
                       onDeleteAdmin={handleDeleteAdmin}
                       onAddProjectForAdmin={(adminId, type) => handleOpenAddProject(adminId, type || 'social_media')}
                       onEditProject={handleEditProject}
-                      onDeleteProject={handleDeleteProject}
+                      onDeleteProject={handleRemoveProjectFromAdmin}
                       onQuickStatusChange={handleQuickStatusChange}
                       onOpenAddAdmin={handleOpenAddAdmin}
                       onReorderAdmins={handleReorderAdmins}
@@ -1676,7 +1721,7 @@ export default function App() {
                   ) : (
                     <div className="space-y-4">
                       {filteredAdmins.map((admin) => {
-                        const adminProjects = projects.filter(
+                        const adminProjects = assignedProjects.filter(
                           (p) => p.adminId === admin.id && p.projectType !== 'branding'
                         );
                         return (
@@ -1688,7 +1733,7 @@ export default function App() {
                             onDeleteAdmin={handleDeleteAdmin}
                             onAddProjectForAdmin={(adminId) => handleOpenAddProject(adminId, 'social_media')}
                             onEditProject={handleEditProject}
-                            onDeleteProject={handleDeleteProject}
+                            onDeleteProject={handleRemoveProjectFromAdmin}
                             onReorderAdmins={handleReorderAdmins}
                             onMoveProjectCard={handleMoveProjectCard}
                           />
@@ -1705,7 +1750,7 @@ export default function App() {
                       <div className="flex items-center gap-2">
                         <h3 className="text-base font-black text-black">Branding / One-time Projects</h3>
                         <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-pink-50 text-pink-700 border border-pink-200">
-                          {projects.filter((p) => p.projectType === 'branding').length} Projects
+                          {assignedProjects.filter((p) => p.projectType === 'branding').length} Projects
                         </span>
                       </div>
                       <p className="text-xs font-medium text-zinc-500 mt-0.5">
@@ -1717,13 +1762,13 @@ export default function App() {
                   {adminViewMode === 'kanban' ? (
                     <AdminKanbanBoard
                       admins={filteredAdmins}
-                      projects={projects.filter((p) => p.projectType === 'branding')}
+                      projects={assignedProjects.filter((p) => p.projectType === 'branding')}
                       projectType="branding"
                       onEditAdmin={handleEditAdmin}
                       onDeleteAdmin={handleDeleteAdmin}
                       onAddProjectForAdmin={(adminId, type) => handleOpenAddProject(adminId, type || 'branding')}
                       onEditProject={handleEditProject}
-                      onDeleteProject={handleDeleteProject}
+                      onDeleteProject={handleRemoveProjectFromAdmin}
                       onQuickStatusChange={handleQuickStatusChange}
                       onOpenAddAdmin={handleOpenAddAdmin}
                       onReorderAdmins={handleReorderAdmins}
@@ -1732,7 +1777,7 @@ export default function App() {
                   ) : (
                     <div className="space-y-4">
                       {filteredAdmins.map((admin) => {
-                        const adminProjects = projects.filter(
+                        const adminProjects = assignedProjects.filter(
                           (p) => p.adminId === admin.id && p.projectType === 'branding'
                         );
                         return (
@@ -1744,7 +1789,7 @@ export default function App() {
                             onDeleteAdmin={handleDeleteAdmin}
                             onAddProjectForAdmin={(adminId) => handleOpenAddProject(adminId, 'branding')}
                             onEditProject={handleEditProject}
-                            onDeleteProject={handleDeleteProject}
+                            onDeleteProject={handleRemoveProjectFromAdmin}
                             onReorderAdmins={handleReorderAdmins}
                             onMoveProjectCard={handleMoveProjectCard}
                           />
@@ -1772,7 +1817,7 @@ export default function App() {
         {/* Tab 2: All Projects Directory */}
         {activeTab === 'projects' && (
           <ProjectsView
-            projects={projects}
+            projects={assignedProjects}
             admins={admins}
             searchQuery={searchQuery}
             onAddProject={() => handleOpenAddProject()}
@@ -1995,6 +2040,7 @@ export default function App() {
         title={deleteModalConfig.title}
         description={deleteModalConfig.description}
         sheetImpactNote={deleteModalConfig.sheetImpactNote}
+        confirmLabel={deleteModalConfig.confirmLabel}
       />
 
       <GoogleSheetsModal

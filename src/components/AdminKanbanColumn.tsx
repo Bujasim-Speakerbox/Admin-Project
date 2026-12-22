@@ -314,7 +314,7 @@ export const AdminKanbanColumn: React.FC<AdminKanbanColumnProps> = ({
                           onDeleteProject(project.id);
                         }}
                         className="p-1 text-zinc-500 hover:text-pink-600 hover:bg-pink-50 rounded transition-colors cursor-pointer"
-                        title="Delete Project"
+                        title="Remove from Admin (keeps scopes)"
                       >
                         <Trash2 className="w-3 h-3" />
                       </button>
